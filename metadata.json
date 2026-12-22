@@ -1,0 +1,6 @@
+{
+  "name": "IsokoGo",
+  "description": "Door-to-door grocery delivery from local markets and neighborhood stores across Rwanda's cities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

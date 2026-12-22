@@ -1,0 +1,218 @@
+{
+  "entities": {
+    "DeliveryAddress": {
+      "title": "DeliveryAddress",
+      "description": "A user's saved door-to-door grocery delivery address in a Rwandan city.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the address owner."
+        },
+        "label": {
+          "type": "string",
+          "description": "Short address label such as Home, Office, or Family."
+        },
+        "city": {
+          "type": "string",
+          "description": "Rwandan city name (e.g., Kigali, Huye, Musanze, Rubavu)."
+        },
+        "sector": {
+          "type": "string",
+          "description": "Sector or neighborhood within the city (e.g., Kimironko, Kacyiru)."
+        },
+        "streetLandmark": {
+          "type": "string",
+          "description": "Street code, house gate, or nearby landmark."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Contact phone number for the delivery rider."
+        },
+        "deliveryNote": {
+          "type": "string",
+          "description": "Optional gate code or drop-off note."
+        },
+        "primaryAddress": {
+          "type": "boolean",
+          "description": "Whether this is the default active delivery address."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "label",
+        "city",
+        "sector",
+        "streetLandmark",
+        "phoneNumber",
+        "primaryAddress",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GroceryOrder": {
+      "title": "GroceryOrder",
+      "description": "A customer grocery delivery order from a local Rwandan store or farmer co-op to their door.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the ordering customer."
+        },
+        "orderNumber": {
+          "type": "string",
+          "description": "Human-readable order code (e.g., ISK-4821)."
+        },
+        "storeId": {
+          "type": "string",
+          "description": "Local store identifier."
+        },
+        "storeName": {
+          "type": "string",
+          "description": "Local store display name."
+        },
+        "city": {
+          "type": "string",
+          "description": "City where the store and delivery take place."
+        },
+        "deliveryAddressText": {
+          "type": "string",
+          "description": "Formatted full delivery destination."
+        },
+        "recipientPhone": {
+          "type": "string",
+          "description": "Recipient phone number for rider coordination."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": [
+            "MTN_MOMO",
+            "AIRTEL_MONEY",
+            "CARD_ON_DELIVERY",
+            "CASH_ON_DELIVERY"
+          ],
+          "description": "Selected payment method."
+        },
+        "deliveryMode": {
+          "type": "string",
+          "enum": [
+            "EXPRESS",
+            "GROUPED"
+          ],
+          "description": "Express solo moto vs. grouped neighborhood delivery route."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "PLACED",
+            "PACKING",
+            "ON_THE_WAY",
+            "DELIVERED",
+            "CANCELLED"
+          ],
+          "description": "Order fulfillment status."
+        },
+        "subtotalRwf": {
+          "type": "integer",
+          "description": "Groceries subtotal in Rwandan Francs (RWF)."
+        },
+        "deliveryFeeRwf": {
+          "type": "integer",
+          "description": "Net doorstep delivery fee in RWF after route optimization."
+        },
+        "deliveryDiscountRwf": {
+          "type": "integer",
+          "description": "Savings in RWF from same-sector or grouped delivery."
+        },
+        "totalRwf": {
+          "type": "integer",
+          "description": "Total order amount in RWF."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total quantity of items ordered."
+        },
+        "itemsSummary": {
+          "type": "array",
+          "description": "Formatted summary lines for ordered items."
+        },
+        "riderName": {
+          "type": "string",
+          "description": "Assigned local delivery rider name."
+        },
+        "etaMinutes": {
+          "type": "integer",
+          "description": "Estimated minutes remaining until doorstep arrival."
+        },
+        "deliveryNote": {
+          "type": "string",
+          "description": "Optional special instructions from the customer."
+        },
+        "ratingStars": {
+          "type": "integer",
+          "description": "Optional 1-5 customer trust rating submitted after delivery."
+        },
+        "reviewComment": {
+          "type": "string",
+          "description": "Optional customer review comment submitted with ratingStars."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "orderNumber",
+        "storeId",
+        "storeName",
+        "city",
+        "deliveryAddressText",
+        "recipientPhone",
+        "paymentMethod",
+        "deliveryMode",
+        "status",
+        "subtotalRwf",
+        "deliveryFeeRwf",
+        "deliveryDiscountRwf",
+        "totalRwf",
+        "itemCount",
+        "itemsSummary",
+        "riderName",
+        "etaMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/addresses/{addressId}": {
+      "schema": {
+        "$ref": "#/entities/DeliveryAddress"
+      },
+      "description": "Saved delivery addresses per authenticated user."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/GroceryOrder"
+      },
+      "description": "Grocery delivery orders per authenticated user."
+    }
+  }
+}

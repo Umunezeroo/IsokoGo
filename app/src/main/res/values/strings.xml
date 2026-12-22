@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">IsokoGo</string>
+    <string name="tagline">Fresh Rwandan markets, delivered to your door</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="signing_in">Connecting to your account…</string>
+    <string name="nav_explore">Markets</string>
+    <string name="nav_orders">Orders</string>
+    <string name="nav_addresses">Addresses</string>
+    <string name="nav_profile">Account</string>
+    <string name="cart_title">Your Basket</string>
+    <string name="checkout_cta">Place Delivery Order</string>
+</resources>

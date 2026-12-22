@@ -1,0 +1,151 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDeliveryAddress(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 40 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 40 &&
+             data.sector is string && data.sector.size() >= 2 && data.sector.size() <= 60 &&
+             data.streetLandmark is string && data.streetLandmark.size() >= 3 && data.streetLandmark.size() <= 140 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 8 && data.phoneNumber.size() <= 20 &&
+             data.primaryAddress is bool &&
+             (!('deliveryNote' in data) || (data.deliveryNote is string && data.deliveryNote.size() <= 160));
+    }
+
+    function isValidGroceryOrder(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 24 &&
+             data.storeId is string && data.storeId.size() >= 2 && data.storeId.size() <= 64 &&
+             data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 80 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 40 &&
+             data.deliveryAddressText is string && data.deliveryAddressText.size() >= 5 && data.deliveryAddressText.size() <= 200 &&
+             data.recipientPhone is string && data.recipientPhone.size() >= 8 && data.recipientPhone.size() <= 20 &&
+             data.paymentMethod in ['MTN_MOMO', 'AIRTEL_MONEY', 'CARD_ON_DELIVERY', 'CASH_ON_DELIVERY'] &&
+             data.deliveryMode in ['EXPRESS', 'GROUPED'] &&
+             data.status in ['PLACED', 'PACKING', 'ON_THE_WAY', 'DELIVERED', 'CANCELLED'] &&
+             data.subtotalRwf is int && data.subtotalRwf >= 0 && data.subtotalRwf <= 5000000 &&
+             data.deliveryFeeRwf is int && data.deliveryFeeRwf >= 0 && data.deliveryFeeRwf <= 50000 &&
+             data.deliveryDiscountRwf is int && data.deliveryDiscountRwf >= 0 && data.deliveryDiscountRwf <= 50000 &&
+             data.totalRwf is int && data.totalRwf == data.subtotalRwf + data.deliveryFeeRwf &&
+             data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 200 &&
+             data.itemsSummary is list && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 30 &&
+             data.itemsSummary[0] is string &&
+             data.riderName is string && data.riderName.size() >= 2 && data.riderName.size() <= 60 &&
+             data.etaMinutes is int && data.etaMinutes >= 0 && data.etaMinutes <= 180 &&
+             (!('deliveryNote' in data) || (data.deliveryNote is string && data.deliveryNote.size() <= 160)) &&
+             (!('ratingStars' in data) || (data.ratingStars is int && data.ratingStars >= 1 && data.ratingStars <= 5)) &&
+             (!('reviewComment' in data) || (data.reviewComment is string && data.reviewComment.size() <= 200));
+    }
+
+    function isValidOrderStatusAdvance() {
+      return !(existing().status in ['DELIVERED', 'CANCELLED']) && (
+        (existing().status == 'PLACED' && incoming().status == 'PACKING') ||
+        (existing().status == 'PACKING' && incoming().status == 'ON_THE_WAY') ||
+        (existing().status == 'ON_THE_WAY' && incoming().status == 'DELIVERED')
+      ) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'etaMinutes', 'updatedAt']);
+    }
+
+    function isValidOrderCancel() {
+      return existing().status in ['PLACED', 'PACKING'] &&
+             incoming().status == 'CANCELLED' &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+    }
+
+    function isValidOrderRate() {
+      return existing().status == 'DELIVERED' &&
+             !('ratingStars' in existing()) &&
+             incoming().status == 'DELIVERED' &&
+             'ratingStars' in incoming() &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['ratingStars', 'reviewComment', 'updatedAt']);
+    }
+
+    match /users/{userId}/addresses/{addressId} {
+      allow get: if isOwner(userId) && isValidId(addressId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(addressId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'label', 'city', 'sector', 'streetLandmark', 'phoneNumber', 'primaryAddress', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'label', 'city', 'sector', 'streetLandmark', 'phoneNumber', 'deliveryNote', 'primaryAddress', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidDeliveryAddress(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(addressId) &&
+                       isValidDeliveryAddress(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['label', 'city', 'sector', 'streetLandmark', 'phoneNumber', 'deliveryNote', 'primaryAddress', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(addressId);
+    }
+
+    match /users/{userId}/orders/{orderId} {
+      allow get: if isOwner(userId) && isValidId(orderId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(orderId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PLACED' &&
+                       !('ratingStars' in incoming()) &&
+                       !('reviewComment' in incoming()) &&
+                       incoming().keys().hasAll([
+                         'userId', 'orderNumber', 'storeId', 'storeName', 'city',
+                         'deliveryAddressText', 'recipientPhone', 'paymentMethod', 'deliveryMode', 'status',
+                         'subtotalRwf', 'deliveryFeeRwf', 'deliveryDiscountRwf', 'totalRwf', 'itemCount',
+                         'itemsSummary', 'riderName', 'etaMinutes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'orderNumber', 'storeId', 'storeName', 'city',
+                         'deliveryAddressText', 'recipientPhone', 'paymentMethod', 'deliveryMode', 'status',
+                         'subtotalRwf', 'deliveryFeeRwf', 'deliveryDiscountRwf', 'totalRwf', 'itemCount',
+                         'itemsSummary', 'riderName', 'etaMinutes', 'deliveryNote',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidGroceryOrder(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(orderId) &&
+                       isValidGroceryOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (isValidOrderStatusAdvance() || isValidOrderCancel() || isValidOrderRate());
+
+      allow delete: if isOwner(userId) && isValidId(orderId);
+    }
+  }
+}
