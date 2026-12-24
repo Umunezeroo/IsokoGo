@@ -63,8 +63,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +77,7 @@ import com.example.data.model.GroceryProduct
 import com.example.data.model.LocalStore
 import com.example.data.model.RwandaCity
 import com.example.data.model.StoreCategory
+import com.example.i18n.LocalAppLanguage
 import com.example.ui.components.CitySelectorBottomSheet
 import com.example.ui.components.PriceCompareBottomSheet
 import com.example.ui.viewmodel.CartUiState
@@ -99,33 +102,41 @@ fun ExploreMarketsScreen(
     onOpenCart: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val activeLanguage = LocalAppLanguage.current
     var showCitySheet by remember { mutableStateOf(false) }
     var showCompareSheet by remember { mutableStateOf(false) }
 
-    val matchingProductByStore = remember(selectedCity.id, selectedCategory, searchQuery) {
+    val matchingProductByStore = remember(selectedCity.id, selectedCategory, searchQuery, activeLanguage) {
         val base = RwandaGroceryCatalog.getStoresForCity(selectedCity.id, selectedCategory)
         val q = searchQuery.trim()
         if (q.isEmpty()) emptyMap()
         else {
             base.associate { store ->
                 val match = RwandaGroceryCatalog.getProductsForStore(store.id).firstOrNull { product ->
+                    val localizedName = context.getString(product.nameRes)
+                    val localizedFarm = product.farmerSourceRes?.let { context.getString(it) } ?: ""
                     product.name.contains(q, ignoreCase = true) ||
+                        localizedName.contains(q, ignoreCase = true) ||
                         product.localName.contains(q, ignoreCase = true) ||
-                        (product.farmerSource?.contains(q, ignoreCase = true) == true)
+                        (product.farmerSource?.contains(q, ignoreCase = true) == true) ||
+                        localizedFarm.contains(q, ignoreCase = true)
                 }
-                store.id to match?.name
+                store.id to match?.let { context.getString(it.nameRes) }
             }
         }
     }
 
-    val filteredStores = remember(selectedCity.id, selectedCategory, searchQuery, matchingProductByStore) {
+    val filteredStores = remember(selectedCity.id, selectedCategory, searchQuery, matchingProductByStore, activeLanguage) {
         val base = RwandaGroceryCatalog.getStoresForCity(selectedCity.id, selectedCategory)
         val q = searchQuery.trim()
         if (q.isEmpty()) base
         else base.filter { store ->
+            val localizedTagline = context.getString(store.taglineRes)
             store.name.contains(q, ignoreCase = true) ||
                 store.sector.contains(q, ignoreCase = true) ||
                 store.tagline.contains(q, ignoreCase = true) ||
+                localizedTagline.contains(q, ignoreCase = true) ||
                 matchingProductByStore[store.id] != null
         }
     }
@@ -203,26 +214,30 @@ fun ExploreMarketsScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.LocationOn,
-                                contentDescription = "Delivery city",
+                                contentDescription = stringResource(R.string.cd_delivery_city),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                             Column {
                                 Text(
-                                    text = "Deliver to $selectedSector, ${selectedCity.name}",
+                                    text = stringResource(R.string.deliver_to_sector_city, selectedSector, selectedCity.name),
                                     style = MaterialTheme.typography.titleSmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${selectedCity.province} • ~${selectedCity.avgEtaMinutes} min",
+                                    text = stringResource(
+                                        R.string.city_province_eta,
+                                        stringResource(selectedCity.provinceRes),
+                                        selectedCity.avgEtaMinutes
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Icon(
                                 imageVector = Icons.Filled.KeyboardArrowDown,
-                                contentDescription = "Switch city",
+                                contentDescription = stringResource(R.string.cd_switch_city),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -249,7 +264,7 @@ fun ExploreMarketsScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.ShoppingBasket,
-                                contentDescription = "Open grocery basket",
+                                contentDescription = stringResource(R.string.cd_open_basket),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(24.dp)
                             )
@@ -270,7 +285,7 @@ fun ExploreMarketsScreen(
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_hero_kigali_market),
-                        contentDescription = "Local market produce in ${selectedCity.name}",
+                        contentDescription = stringResource(R.string.cd_local_market_produce, selectedCity.name),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -298,7 +313,7 @@ fun ExploreMarketsScreen(
                             shape = RoundedCornerShape(999.dp)
                         ) {
                             Text(
-                                text = "ISOKOGO • ${selectedCity.name.uppercase()}",
+                                text = stringResource(R.string.hero_badge_city, selectedCity.name.uppercase()),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onTertiary,
                                 fontWeight = FontWeight.Bold,
@@ -306,12 +321,12 @@ fun ExploreMarketsScreen(
                             )
                         }
                         Text(
-                            text = "Local markets & farmers to your $selectedSector door",
+                            text = stringResource(R.string.hero_title_door, selectedSector),
                             style = MaterialTheme.typography.headlineMedium,
                             color = Color.White
                         )
                         Text(
-                            text = selectedCity.tagline,
+                            text = stringResource(selectedCity.taglineRes),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.9f),
                             maxLines = 2,
@@ -353,12 +368,16 @@ fun ExploreMarketsScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Smart Price Comparison",
+                                    text = stringResource(R.string.smart_price_compare_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Compare ${priceGroups.size} everyday staples across ${selectedCity.name} stores & save",
+                                    text = stringResource(
+                                        R.string.smart_price_compare_subtitle,
+                                        priceGroups.size,
+                                        selectedCity.name
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -368,7 +387,7 @@ fun ExploreMarketsScreen(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                 modifier = Modifier.testTag("compare_prices_button")
                             ) {
-                                Text("Compare")
+                                Text(stringResource(R.string.btn_compare))
                             }
                         }
                     }
@@ -380,7 +399,7 @@ fun ExploreMarketsScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
-                    placeholder = { Text("Search produce, staples, co-ops, or sectors...") },
+                    placeholder = { Text(stringResource(R.string.search_markets_placeholder)) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Filled.Search,
@@ -393,7 +412,7 @@ fun ExploreMarketsScreen(
                             IconButton(onClick = { onSearchQueryChange("") }) {
                                 Icon(
                                     imageVector = Icons.Filled.Close,
-                                    contentDescription = "Clear search",
+                                    contentDescription = stringResource(R.string.cd_clear_search),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -423,7 +442,7 @@ fun ExploreMarketsScreen(
                         FilterChip(
                             selected = isSelected,
                             onClick = { onSelectCategory(category) },
-                            label = { Text(category.label) },
+                            label = { Text(stringResource(category.labelRes)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary,
                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimary
@@ -449,7 +468,8 @@ fun ExploreMarketsScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.LocalOffer,
@@ -458,13 +478,13 @@ fun ExploreMarketsScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "Food Rescue • Stop Waste",
+                                    text = stringResource(R.string.food_rescue_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                             Text(
-                                text = "Up to 35% off",
+                                text = stringResource(R.string.food_rescue_discount_cap),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.secondary,
                                 fontWeight = FontWeight.SemiBold
@@ -507,7 +527,8 @@ fun ExploreMarketsScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Agriculture,
@@ -516,13 +537,13 @@ fun ExploreMarketsScreen(
                                     modifier = Modifier.size(19.dp)
                                 )
                                 Text(
-                                    text = "Direct from Rwandan Farmers",
+                                    text = stringResource(R.string.farm_direct_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                             Text(
-                                text = "Co-op Harvest",
+                                text = stringResource(R.string.farm_direct_badge),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -561,11 +582,11 @@ fun ExploreMarketsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Verified Stores in ${selectedCity.name}",
+                        text = stringResource(R.string.verified_stores_title, selectedCity.name),
                         style = MaterialTheme.typography.headlineSmall
                     )
                     Text(
-                        text = "${filteredStores.size} available",
+                        text = stringResource(R.string.stores_available_count, filteredStores.size),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -587,11 +608,11 @@ fun ExploreMarketsScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "No matching stores in ${selectedCity.name}",
+                                text = stringResource(R.string.no_matching_stores_title, selectedCity.name),
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = "Try clearing your search or selecting \"All Stores\" to view every local market in ${selectedCity.name}.",
+                                text = stringResource(R.string.no_matching_stores_body, selectedCity.name),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -602,7 +623,7 @@ fun ExploreMarketsScreen(
                                         onSelectCategory(StoreCategory.ALL)
                                     }
                                 ) {
-                                    Text("Reset Filters")
+                                    Text(stringResource(R.string.btn_reset_filters))
                                 }
                             }
                         }
@@ -661,7 +682,11 @@ fun ExploreMarketsScreen(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "${cartState.store?.name ?: "Basket"} (${cartState.totalItemCount} items)",
+                    text = stringResource(
+                        R.string.items_count_label,
+                        cartState.store?.name ?: stringResource(R.string.basket_fallback_name),
+                        cartState.totalItemCount
+                    ),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -688,6 +713,14 @@ private fun RescueDealCard(
     onOpenStore: () -> Unit
 ) {
     val remainingToAdd = (availableStock - qtyInCart).coerceAtLeast(0)
+    val rescueReasonText = product.rescueReasonRes?.let { res ->
+        if (res == R.string.rescue_reason_farm) {
+            stringResource(res, product.rescueDiscountPercent ?: 25)
+        } else {
+            stringResource(res)
+        }
+    } ?: stringResource(R.string.rescue_surplus_fallback)
+
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
@@ -710,7 +743,7 @@ private fun RescueDealCard(
                     shape = RoundedCornerShape(999.dp)
                 ) {
                     Text(
-                        text = "-${product.rescueDiscountPercent ?: 25}% RESCUE",
+                        text = stringResource(R.string.rescue_badge_pct, product.rescueDiscountPercent ?: 25),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondary,
                         fontWeight = FontWeight.Bold,
@@ -719,9 +752,9 @@ private fun RescueDealCard(
                 }
                 Text(
                     text = when {
-                        availableStock <= 0 -> "Sold out"
-                        qtyInCart > 0 -> "$qtyInCart in basket"
-                        else -> "$availableStock left"
+                        availableStock <= 0 -> stringResource(R.string.rescue_sold_out)
+                        qtyInCart > 0 -> stringResource(R.string.qty_in_basket, qtyInCart)
+                        else -> stringResource(R.string.qty_left, availableStock)
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary,
@@ -730,14 +763,14 @@ private fun RescueDealCard(
             }
 
             Text(
-                text = product.name,
+                text = stringResource(product.nameRes),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${store.name} • ${product.rescueReason ?: "Surplus batch"}",
+                text = "${store.name} • $rescueReasonText",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -773,10 +806,10 @@ private fun RescueDealCard(
                 ) {
                     Text(
                         when {
-                            availableStock <= 0 -> "Gone"
-                            remainingToAdd <= 0 -> "Maxed"
-                            qtyInCart > 0 -> "+1 More"
-                            else -> "Rescue"
+                            availableStock <= 0 -> stringResource(R.string.btn_gone)
+                            remainingToAdd <= 0 -> stringResource(R.string.btn_maxed)
+                            qtyInCart > 0 -> stringResource(R.string.btn_plus_one)
+                            else -> stringResource(R.string.btn_rescue)
                         }
                     )
                 }
@@ -809,7 +842,8 @@ private fun FarmDirectMiniCard(
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Text(
-                text = product.farmerSource ?: "Rwandan Co-op",
+                text = product.farmerSourceRes?.let { stringResource(it) }
+                    ?: stringResource(R.string.coop_fallback_name),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
@@ -817,17 +851,17 @@ private fun FarmDirectMiniCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = product.name,
+                text = stringResource(product.nameRes),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${product.unit} • " + when {
-                    availableStock <= 0 -> "Out of stock"
-                    qtyInCart > 0 -> "$qtyInCart in basket"
-                    else -> "$availableStock in stock"
+                text = "${stringResource(product.unitRes)} • " + when {
+                    availableStock <= 0 -> stringResource(R.string.stock_out_of_stock)
+                    qtyInCart > 0 -> stringResource(R.string.qty_in_basket, qtyInCart)
+                    else -> stringResource(R.string.stock_in_stock_count, availableStock)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -851,10 +885,10 @@ private fun FarmDirectMiniCard(
                 ) {
                     Text(
                         when {
-                            availableStock <= 0 -> "Gone"
-                            remainingToAdd <= 0 -> "Maxed"
-                            qtyInCart > 0 -> "+1 More"
-                            else -> "Add"
+                            availableStock <= 0 -> stringResource(R.string.btn_gone)
+                            remainingToAdd <= 0 -> stringResource(R.string.btn_maxed)
+                            qtyInCart > 0 -> stringResource(R.string.btn_plus_one)
+                            else -> stringResource(R.string.btn_add)
                         }
                     )
                 }
@@ -903,7 +937,7 @@ private fun StoreCard(
                         .padding(12.dp)
                 ) {
                     Text(
-                        text = "${store.category.label} • ${store.verificationTier}",
+                        text = "${stringResource(store.category.labelRes)} • ${stringResource(store.verificationTierRes)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
@@ -919,7 +953,7 @@ private fun StoreCard(
                             .padding(12.dp)
                     ) {
                         Text(
-                            text = "Same sector • -300 RWF fee",
+                            text = stringResource(R.string.same_sector_fee_badge),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onTertiary,
                             fontWeight = FontWeight.Bold,
@@ -946,7 +980,7 @@ private fun StoreCard(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "${store.etaMinutes} min",
+                            text = stringResource(R.string.eta_minutes_short, store.etaMinutes),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimary,
                             fontWeight = FontWeight.Bold
@@ -978,7 +1012,7 @@ private fun StoreCard(
                         if (store.verifiedLocal) {
                             Icon(
                                 imageVector = Icons.Filled.Verified,
-                                contentDescription = "Verified Rwandan store",
+                                contentDescription = stringResource(R.string.cd_verified_store),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(17.dp)
                             )
@@ -1011,7 +1045,7 @@ private fun StoreCard(
                 }
 
                 Text(
-                    text = store.tagline,
+                    text = stringResource(store.taglineRes),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -1024,7 +1058,7 @@ private fun StoreCard(
                         shape = RoundedCornerShape(999.dp)
                     ) {
                         Text(
-                            text = "Stocks: $matchedProductName",
+                            text = stringResource(R.string.stocks_matched_product, matchedProductName),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             fontWeight = FontWeight.SemiBold,
@@ -1039,7 +1073,12 @@ private fun StoreCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${store.sector} • ${store.onTimeRatePercent}% on-time • Min ${RwandaGroceryCatalog.formatRwf(store.minOrderRwf)}",
+                        text = stringResource(
+                            R.string.store_meta_row,
+                            store.sector,
+                            store.onTimeRatePercent,
+                            RwandaGroceryCatalog.formatRwf(store.minOrderRwf)
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1048,7 +1087,10 @@ private fun StoreCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Fee ${RwandaGroceryCatalog.formatRwf(store.deliveryFeeRwf)}",
+                        text = stringResource(
+                            R.string.store_fee_label,
+                            RwandaGroceryCatalog.formatRwf(store.deliveryFeeRwf)
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.secondary,
                         fontWeight = FontWeight.SemiBold

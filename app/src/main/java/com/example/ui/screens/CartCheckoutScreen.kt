@@ -163,7 +163,7 @@ fun CartCheckoutScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                     Text(
@@ -182,7 +182,7 @@ fun CartCheckoutScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Clear")
+                        Text(stringResource(R.string.btn_clear))
                     }
                 }
             }
@@ -211,16 +211,16 @@ fun CartCheckoutScreen(
                                 modifier = Modifier.size(48.dp)
                             )
                             Text(
-                                text = "Your grocery basket is empty",
+                                text = stringResource(R.string.cart_empty_title),
                                 style = MaterialTheme.typography.headlineSmall
                             )
                             Text(
-                                text = "Pick a local market, farmer co-op, or rescue deal across Rwanda to fill your basket.",
+                                text = stringResource(R.string.cart_empty_body),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Button(onClick = onBack) {
-                                Text("Browse Local Markets")
+                                Text(stringResource(R.string.btn_browse_markets))
                             }
                         }
                     }
@@ -253,13 +253,18 @@ fun CartCheckoutScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "${store.sector}, ${store.cityName} • Est. ${activeQuote?.etaMinutes ?: store.etaMinutes} min",
+                                            text = stringResource(
+                                                R.string.store_location_eta,
+                                                store.sector,
+                                                store.cityName,
+                                                activeQuote?.etaMinutes ?: store.etaMinutes
+                                            ),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     Text(
-                                        text = "${cartState.totalItemCount} items",
+                                        text = stringResource(R.string.items_count_only, cartState.totalItemCount),
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -286,12 +291,12 @@ fun CartCheckoutScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = line.product.name,
+                                        text = stringResource(line.product.nameRes),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        text = "${line.product.unit} • ${RwandaGroceryCatalog.formatRwf(line.product.priceRwf)}",
+                                        text = "${stringResource(line.product.unitRes)} • ${RwandaGroceryCatalog.formatRwf(line.product.priceRwf)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -306,7 +311,7 @@ fun CartCheckoutScreen(
                                         )
                                         if (line.quantity >= stockLeft) {
                                             Text(
-                                                text = "• Max stock ($stockLeft)",
+                                                text = stringResource(R.string.max_stock_hint, stockLeft),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.secondary
                                             )
@@ -335,7 +340,12 @@ fun CartCheckoutScreen(
                                     .testTag("min_order_warning_banner")
                             ) {
                                 Text(
-                                    text = "Add ${RwandaGroceryCatalog.formatRwf(minOrderRemaining)} more to meet ${store.name}'s ${RwandaGroceryCatalog.formatRwf(store.minOrderRwf)} minimum order.",
+                                    text = stringResource(
+                                        R.string.min_order_warning,
+                                        RwandaGroceryCatalog.formatRwf(minOrderRemaining),
+                                        store.name,
+                                        RwandaGroceryCatalog.formatRwf(store.minOrderRwf)
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                                     fontWeight = FontWeight.SemiBold,
@@ -360,7 +370,7 @@ fun CartCheckoutScreen(
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Text(
-                                        text = "Delivery Route Optimization",
+                                        text = stringResource(R.string.delivery_route_opt_title),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -369,6 +379,14 @@ fun CartCheckoutScreen(
                                 DeliveryMode.entries.forEach { mode ->
                                     val quote = RwandaGroceryCatalog.calculateDeliveryQuote(store, effectiveSector, mode)
                                     val selected = cartState.selectedDeliveryMode == mode
+                                    val noteText = quote.optimizationNoteRes?.let { res ->
+                                        if (quote.optimizationNoteArg != null) {
+                                            stringResource(res, quote.optimizationNoteArg)
+                                        } else {
+                                            stringResource(res)
+                                        }
+                                    } ?: stringResource(mode.subtitleRes)
+
                                     Surface(
                                         color = if (selected) {
                                             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
@@ -398,12 +416,16 @@ fun CartCheckoutScreen(
                                                     .padding(start = 4.dp)
                                             ) {
                                                 Text(
-                                                    text = "${mode.title} • ${quote.etaMinutes} min",
+                                                    text = stringResource(
+                                                        R.string.mode_title_eta,
+                                                        stringResource(mode.titleRes),
+                                                        quote.etaMinutes
+                                                    ),
                                                     style = MaterialTheme.typography.titleSmall,
                                                     fontWeight = FontWeight.Bold
                                                 )
                                                 Text(
-                                                    text = quote.optimizationNote ?: mode.subtitle,
+                                                    text = noteText,
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -417,7 +439,10 @@ fun CartCheckoutScreen(
                                                 )
                                                 if (quote.discountRwf > 0L) {
                                                     Text(
-                                                        text = "Save ${RwandaGroceryCatalog.formatRwf(quote.discountRwf)}",
+                                                        text = stringResource(
+                                                            R.string.save_amount,
+                                                            RwandaGroceryCatalog.formatRwf(quote.discountRwf)
+                                                        ),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.secondary
                                                     )
@@ -439,7 +464,7 @@ fun CartCheckoutScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Doorstep Destination",
+                                    text = stringResource(R.string.doorstep_destination_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -453,7 +478,7 @@ fun CartCheckoutScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("New Address")
+                                    Text(stringResource(R.string.btn_new_address))
                                 }
                             }
 
@@ -471,13 +496,18 @@ fun CartCheckoutScreen(
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
-                                            text = "City mismatch: ${store.name} only delivers within ${store.cityName}",
+                                            text = stringResource(R.string.city_mismatch_title, store.name, store.cityName),
                                             style = MaterialTheme.typography.titleSmall,
                                             color = MaterialTheme.colorScheme.onErrorContainer,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "Your selected address (${activeAddress.label}) is in ${activeAddress.city}. Tap here to add a ${store.cityName} address.",
+                                            text = stringResource(
+                                                R.string.city_mismatch_body,
+                                                activeAddress.label,
+                                                activeAddress.city,
+                                                store.cityName
+                                            ),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onErrorContainer
                                         )
@@ -507,12 +537,12 @@ fun CartCheckoutScreen(
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = "Add your delivery address",
+                                                text = stringResource(R.string.add_address_card_title),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
-                                                text = "Tap to enter your city, sector, gate landmark & phone number.",
+                                                text = stringResource(R.string.add_address_card_body),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -595,7 +625,7 @@ fun CartCheckoutScreen(
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
-                                    text = "Payment Method",
+                                    text = stringResource(R.string.payment_method_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -625,11 +655,11 @@ fun CartCheckoutScreen(
                                         )
                                         Column(modifier = Modifier.padding(start = 6.dp)) {
                                             Text(
-                                                text = method.title,
+                                                text = stringResource(method.titleRes),
                                                 style = MaterialTheme.typography.titleSmall
                                             )
                                             Text(
-                                                text = method.subtitle,
+                                                text = stringResource(method.subtitleRes),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -645,8 +675,8 @@ fun CartCheckoutScreen(
                         OutlinedTextField(
                             value = cartState.deliveryNote,
                             onValueChange = onDeliveryNoteChange,
-                            label = { Text("Note for rider (optional)") },
-                            placeholder = { Text("e.g., Call when at the blue gate") },
+                            label = { Text(stringResource(R.string.rider_note_label)) },
+                            placeholder = { Text(stringResource(R.string.rider_note_placeholder)) },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -667,11 +697,11 @@ fun CartCheckoutScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 SummaryRow(
-                                    label = "Groceries Subtotal",
+                                    label = stringResource(R.string.groceries_subtotal),
                                     value = RwandaGroceryCatalog.formatRwf(cartState.subtotalRwf)
                                 )
                                 SummaryRow(
-                                    label = "Base Moto Fee",
+                                    label = stringResource(R.string.base_moto_fee),
                                     value = RwandaGroceryCatalog.formatRwf(quote?.baseFeeRwf ?: 0L)
                                 )
                                 if (quote != null && quote.discountRwf > 0L) {
@@ -680,7 +710,7 @@ fun CartCheckoutScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            text = "Route / Same-Sector Savings",
+                                            text = stringResource(R.string.route_savings_label),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -698,7 +728,7 @@ fun CartCheckoutScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = "Total Due",
+                                        text = stringResource(R.string.total_due_label),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -753,18 +783,17 @@ fun CartCheckoutScreen(
                                     strokeWidth = 2.dp
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Text("Confirming Order…")
+                                Text(stringResource(R.string.confirming_order))
                             } else {
                                 Text(
                                     text = when {
-                                        belowMinOrder ->
-                                            "Add ${RwandaGroceryCatalog.formatRwf(minOrderRemaining)} to reach Min"
-                                        activeAddress == null ->
-                                            "Add Address to Order"
-                                        addressCityMismatch ->
-                                            "Add ${store.cityName} Address"
-                                        else ->
-                                            "${stringResource(R.string.checkout_cta)} • ${RwandaGroceryCatalog.formatRwf(cartState.totalRwf(effectiveSector))}"
+                                        belowMinOrder -> stringResource(
+                                            R.string.add_to_reach_min,
+                                            RwandaGroceryCatalog.formatRwf(minOrderRemaining)
+                                        )
+                                        activeAddress == null -> stringResource(R.string.add_address_to_order)
+                                        addressCityMismatch -> stringResource(R.string.add_city_address, store.cityName)
+                                        else -> "${stringResource(R.string.checkout_cta)} • ${RwandaGroceryCatalog.formatRwf(cartState.totalRwf(effectiveSector))}"
                                     },
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold

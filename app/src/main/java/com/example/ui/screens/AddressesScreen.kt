@@ -24,14 +24,12 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,8 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.firebase.UiState
 import com.example.data.model.DeliveryAddress
 import com.example.ui.components.AddressEditorSheet
@@ -105,17 +105,18 @@ fun AddressesScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Delivery Addresses",
+                        text = stringResource(R.string.addresses_title),
                         style = MaterialTheme.typography.headlineLarge
                     )
                     Text(
-                        text = "Saved homes, offices & gates across Rwanda",
+                        text = stringResource(R.string.addresses_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 Button(
                     onClick = {
                         editingAddress = null
@@ -129,7 +130,7 @@ fun AddressesScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add")
+                    Text(stringResource(R.string.btn_add))
                 }
             }
 
@@ -151,7 +152,9 @@ fun AddressesScreen(
                             shape = MaterialTheme.shapes.large
                         ) {
                             Text(
-                                text = addressesState.message,
+                                text = addressesState.message.ifBlank {
+                                    stringResource(R.string.msg_err_load_addresses)
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.padding(20.dp)
@@ -185,11 +188,11 @@ fun AddressesScreen(
                                         modifier = Modifier.size(48.dp)
                                     )
                                     Text(
-                                        text = "No saved delivery addresses",
+                                        text = stringResource(R.string.addresses_empty_title),
                                         style = MaterialTheme.typography.headlineSmall
                                     )
                                     Text(
-                                        text = "Add your home or office in Kigali, Huye, Musanze, Rubavu, or any covered city for faster doorstep checkout.",
+                                        text = stringResource(R.string.addresses_empty_body),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -200,7 +203,7 @@ fun AddressesScreen(
                                         },
                                         modifier = Modifier.testTag("empty_add_address_button")
                                     ) {
-                                        Text("Add First Address")
+                                        Text(stringResource(R.string.btn_add_first_address))
                                     }
                                 }
                             }
@@ -284,7 +287,7 @@ private fun AddressCard(
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Text(
-                                    text = "Primary",
+                                    text = stringResource(R.string.badge_primary),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
@@ -300,7 +303,7 @@ private fun AddressCard(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Edit,
-                            contentDescription = "Edit address",
+                            contentDescription = stringResource(R.string.cd_edit_address),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -310,7 +313,7 @@ private fun AddressCard(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.DeleteOutline,
-                            contentDescription = "Delete address",
+                            contentDescription = stringResource(R.string.cd_delete_address),
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(20.dp)
                         )
@@ -323,13 +326,13 @@ private fun AddressCard(
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                text = "Phone: ${address.phoneNumber}",
+                text = stringResource(R.string.phone_label, address.phoneNumber),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (!address.deliveryNote.isNullOrBlank()) {
                 Text(
-                    text = "Note: ${address.deliveryNote}",
+                    text = stringResource(R.string.note_line, address.deliveryNote),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary
                 )
@@ -340,7 +343,7 @@ private fun AddressCard(
                     onClick = onSetPrimary,
                     modifier = Modifier.testTag("set_primary_address_${address.id}")
                 ) {
-                    Text("Set as Primary Address")
+                    Text(stringResource(R.string.btn_set_primary))
                 }
             }
         }

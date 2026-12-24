@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,6 +12,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.example.i18n.LanguageManager
+import com.example.i18n.ProvideAppLanguage
 import com.example.ui.navigation.IsokoApp
 import com.example.ui.screens.AuthScreen
 import com.example.ui.theme.IsokoGoTheme
@@ -19,12 +22,18 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LanguageManager.wrapBaseContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            IsokoGoTheme {
-                AppContent()
+            ProvideAppLanguage {
+                IsokoGoTheme {
+                    AppContent()
+                }
             }
         }
     }

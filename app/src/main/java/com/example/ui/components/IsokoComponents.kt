@@ -25,7 +25,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingBasket
 import androidx.compose.material.icons.filled.Verified
@@ -60,20 +64,264 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.catalog.RwandaGroceryCatalog
 import com.example.data.model.DeliveryAddress
 import com.example.data.model.GroceryProduct
 import com.example.data.model.OrderStatus
 import com.example.data.model.PriceComparisonGroup
 import com.example.data.model.RwandaCity
+import com.example.i18n.AppLanguage
+import com.example.i18n.LanguageManager
+import com.example.i18n.LocalAppLanguage
 import com.example.ui.viewmodel.CartUiState
 import com.example.ui.viewmodel.SwitchStorePrompt
+
+@Composable
+fun LanguagePillButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val activeLanguage = LocalAppLanguage.current
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick)
+            .testTag("auth_language_button")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Language,
+                contentDescription = stringResource(R.string.cd_change_language),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = activeLanguage.nativeName,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LanguageSelectorBottomSheet(
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val activeLanguage = LocalAppLanguage.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Language,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(R.string.language_sheet_title),
+                    style = MaterialTheme.typography.headlineSmall
+                )
+            }
+            Text(
+                text = stringResource(R.string.language_sheet_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+
+            AppLanguage.entries.forEach { lang ->
+                val isSelected = lang == activeLanguage
+                Surface(
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                    shape = MaterialTheme.shapes.medium,
+                    border = if (isSelected) {
+                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                    } else {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clickable {
+                            LanguageManager.setLanguage(context, lang)
+                            onDismiss()
+                        }
+                        .testTag("language_option_${lang.tag}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = lang.shortCode,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            Text(
+                                text = stringResource(lang.labelRes),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                            if (lang == AppLanguage.ENGLISH) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.lang_default_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Icon(
+                            imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LanguageSelectorCard(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val activeLanguage = LocalAppLanguage.current
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.large,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Language,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column {
+                    Text(
+                        text = stringResource(R.string.language_section_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.language_section_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AppLanguage.entries.forEach { lang ->
+                    val selected = lang == activeLanguage
+                    FilterChip(
+                        selected = selected,
+                        onClick = { LanguageManager.setLanguage(context, lang) },
+                        label = {
+                            Text(
+                                text = stringResource(lang.labelRes),
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
+                        leadingIcon = if (selected) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        } else null,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("language_option_${lang.tag}")
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun OrderStatusChip(status: OrderStatus, modifier: Modifier = Modifier) {
@@ -90,7 +338,7 @@ fun OrderStatusChip(status: OrderStatus, modifier: Modifier = Modifier) {
         modifier = modifier
     ) {
         Text(
-            text = status.label,
+            text = stringResource(status.labelRes),
             style = MaterialTheme.typography.labelMedium,
             color = fg,
             fontWeight = FontWeight.SemiBold,
@@ -115,7 +363,7 @@ fun QuantityStepper(
             modifier = modifier
         ) {
             Text(
-                text = "Out of stock",
+                text = stringResource(R.string.stock_out_of_stock),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -130,11 +378,11 @@ fun QuantityStepper(
         ) {
             Icon(
                 imageVector = Icons.Filled.Add,
-                contentDescription = "Add to basket",
+                contentDescription = stringResource(R.string.cd_add_to_basket),
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Add", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.btn_add), style = MaterialTheme.typography.labelLarge)
         }
     } else {
         Surface(
@@ -152,7 +400,7 @@ fun QuantityStepper(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Remove,
-                        contentDescription = "Decrease quantity",
+                        contentDescription = stringResource(R.string.cd_decrease_qty),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(18.dp)
                     )
@@ -171,7 +419,7 @@ fun QuantityStepper(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Add,
-                        contentDescription = "Increase quantity",
+                        contentDescription = stringResource(R.string.cd_increase_qty),
                         tint = if (quantity < availableStock) {
                             MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
@@ -198,13 +446,17 @@ fun PriceCompareBottomSheet(
     onOpenCart: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val activeLanguage = LocalAppLanguage.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var filterQuery by remember { mutableStateOf("") }
-    val filtered = remember(groups, filterQuery) {
+    val filtered = remember(groups, filterQuery, activeLanguage) {
         val q = filterQuery.trim()
         if (q.isEmpty()) groups
         else groups.filter { group ->
+            val localizedStaple = context.getString(group.stapleNameRes)
             group.stapleName.contains(q, ignoreCase = true) ||
+                localizedStaple.contains(q, ignoreCase = true) ||
                 group.localName.contains(q, ignoreCase = true) ||
                 group.offers.any { it.store.name.contains(q, ignoreCase = true) }
         }
@@ -234,11 +486,11 @@ fun PriceCompareBottomSheet(
                 )
                 Column {
                     Text(
-                        text = "Smart Price Compare • $cityName",
+                        text = stringResource(R.string.price_compare_sheet_title, cityName),
                         style = MaterialTheme.typography.headlineSmall
                     )
                     Text(
-                        text = "Compare in-stock staples across local stores & farm co-ops",
+                        text = stringResource(R.string.price_compare_sheet_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -248,7 +500,7 @@ fun PriceCompareBottomSheet(
             OutlinedTextField(
                 value = filterQuery,
                 onValueChange = { filterQuery = it },
-                placeholder = { Text("Filter staples (e.g., Avocados, Milk, Rice)...") },
+                placeholder = { Text(stringResource(R.string.price_compare_search_placeholder)) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
@@ -267,12 +519,12 @@ fun PriceCompareBottomSheet(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "No matching staples found",
+                            text = stringResource(R.string.price_compare_empty_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Try searching another staple like Avocados, Potatoes, Milk, or Rice.",
+                            text = stringResource(R.string.price_compare_empty_body),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -302,12 +554,12 @@ fun PriceCompareBottomSheet(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = group.stapleName,
+                                            text = stringResource(group.stapleNameRes),
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "${group.localName} • ${group.unit}",
+                                            text = "${group.localName} • ${stringResource(group.unitRes)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -318,7 +570,10 @@ fun PriceCompareBottomSheet(
                                             shape = RoundedCornerShape(999.dp)
                                         ) {
                                             Text(
-                                                text = "Save ${RwandaGroceryCatalog.formatRwf(group.maxSavingsRwf)}",
+                                                text = stringResource(
+                                                    R.string.save_amount,
+                                                    RwandaGroceryCatalog.formatRwf(group.maxSavingsRwf)
+                                                ),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 fontWeight = FontWeight.Bold,
@@ -362,7 +617,7 @@ fun PriceCompareBottomSheet(
                                                 if (offer.store.verifiedLocal) {
                                                     Icon(
                                                         imageVector = Icons.Filled.Verified,
-                                                        contentDescription = "Verified store",
+                                                        contentDescription = stringResource(R.string.cd_verified_store_short),
                                                         tint = MaterialTheme.colorScheme.primary,
                                                         modifier = Modifier.size(14.dp)
                                                     )
@@ -373,7 +628,7 @@ fun PriceCompareBottomSheet(
                                                         shape = RoundedCornerShape(999.dp)
                                                     ) {
                                                         Text(
-                                                            text = "Best Price",
+                                                            text = stringResource(R.string.best_price_badge),
                                                             style = MaterialTheme.typography.labelSmall,
                                                             color = MaterialTheme.colorScheme.onPrimary,
                                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -382,8 +637,19 @@ fun PriceCompareBottomSheet(
                                                 }
                                             }
                                             Text(
-                                                text = "${offer.store.sector} • ${offer.availableStock} in stock" +
-                                                    if (offer.product.isRescueDeal) " • Rescue Deal" else "",
+                                                text = if (offer.product.isRescueDeal) {
+                                                    stringResource(
+                                                        R.string.sector_stock_rescue_suffix,
+                                                        offer.store.sector,
+                                                        offer.availableStock
+                                                    )
+                                                } else {
+                                                    stringResource(
+                                                        R.string.sector_stock_line,
+                                                        offer.store.sector,
+                                                        offer.availableStock
+                                                    )
+                                                },
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -444,7 +710,11 @@ fun PriceCompareBottomSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "View Basket (${cartState.totalItemCount} items • ${RwandaGroceryCatalog.formatRwf(cartState.totalRwf(selectedSector))})",
+                        text = stringResource(
+                            R.string.view_basket_items_total,
+                            cartState.totalItemCount,
+                            RwandaGroceryCatalog.formatRwf(cartState.totalRwf(selectedSector))
+                        ),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -476,13 +746,13 @@ fun CitySelectorBottomSheet(
                 .padding(bottom = 24.dp)
         ) {
             Text(
-                text = "Choose Your Rwandan City",
+                text = stringResource(R.string.choose_city_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Browse local markets and farmer co-ops near your door.",
+                text = stringResource(R.string.choose_city_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -536,7 +806,7 @@ fun CitySelectorBottomSheet(
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = city.province,
+                                            text = stringResource(city.provinceRes),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -553,7 +823,7 @@ fun CitySelectorBottomSheet(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = "${city.avgEtaMinutes} min • ${RwandaGroceryCatalog.formatRwf(city.baseDeliveryFeeRwf)}",
+                                        text = "${stringResource(R.string.eta_minutes_short, city.avgEtaMinutes)} • ${RwandaGroceryCatalog.formatRwf(city.baseDeliveryFeeRwf)}",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.secondary
                                     )
@@ -561,14 +831,14 @@ fun CitySelectorBottomSheet(
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = city.tagline,
+                                text = stringResource(city.taglineRes),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (isSelectedCity) {
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text(
-                                    text = "Select Sector:",
+                                    text = stringResource(R.string.select_sector_label),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -624,8 +894,13 @@ fun AddressEditorSheet(
         primaryAddress: Boolean
     ) -> Unit
 ) {
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var label by remember(initialAddress) { mutableStateOf(initialAddress?.label ?: "Home") }
+    val presetHome = stringResource(R.string.preset_home)
+    val presetOffice = stringResource(R.string.preset_office)
+    val presetFamily = stringResource(R.string.preset_family)
+
+    var label by remember(initialAddress) { mutableStateOf(initialAddress?.label ?: presetHome) }
     var selectedCity by remember(initialAddress) {
         mutableStateOf(
             RwandaGroceryCatalog.getCityByName(initialAddress?.city ?: defaultCityName)
@@ -664,17 +939,21 @@ fun AddressEditorSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (initialAddress == null) "Add Delivery Address" else "Edit Delivery Address",
+                text = if (initialAddress == null) {
+                    stringResource(R.string.add_address_title)
+                } else {
+                    stringResource(R.string.edit_address_title)
+                },
                 style = MaterialTheme.typography.headlineMedium
             )
             Text(
-                text = "Your rider will use these details to bring groceries right to your gate.",
+                text = stringResource(R.string.address_sheet_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Home", "Office", "Family").forEach { preset ->
+                listOf(presetHome, presetOffice, presetFamily).forEach { preset ->
                     FilterChip(
                         selected = label.equals(preset, ignoreCase = true),
                         onClick = { label = preset },
@@ -687,7 +966,7 @@ fun AddressEditorSheet(
             OutlinedTextField(
                 value = label,
                 onValueChange = { label = it.take(40) },
-                label = { Text("Address Label") },
+                label = { Text(stringResource(R.string.address_label_field)) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -702,7 +981,7 @@ fun AddressEditorSheet(
                     value = selectedCity.name,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Rwandan City") },
+                    label = { Text(stringResource(R.string.rwandan_city_field)) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = cityMenuExpanded) },
                     modifier = Modifier
                         .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
@@ -715,7 +994,7 @@ fun AddressEditorSheet(
                 ) {
                     RwandaGroceryCatalog.cities.forEach { city ->
                         DropdownMenuItem(
-                            text = { Text("${city.name} (${city.province})") },
+                            text = { Text("${city.name} (${stringResource(city.provinceRes)})") },
                             onClick = {
                                 selectedCity = city
                                 if (sector !in city.sectors) {
@@ -731,7 +1010,7 @@ fun AddressEditorSheet(
             OutlinedTextField(
                 value = sector,
                 onValueChange = { sector = it.take(60) },
-                label = { Text("Sector / Neighborhood (e.g., ${selectedCity.sectors.first()})") },
+                label = { Text(stringResource(R.string.sector_field_hint, selectedCity.sectors.first())) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -741,8 +1020,8 @@ fun AddressEditorSheet(
             OutlinedTextField(
                 value = streetLandmark,
                 onValueChange = { streetLandmark = it.take(140) },
-                label = { Text("Street Code, House Gate or Landmark") },
-                placeholder = { Text("e.g., KG 11 Ave, House #14 near bakery") },
+                label = { Text(stringResource(R.string.street_landmark_field)) },
+                placeholder = { Text(stringResource(R.string.street_landmark_placeholder)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("address_street_input")
@@ -751,7 +1030,7 @@ fun AddressEditorSheet(
             OutlinedTextField(
                 value = phoneNumber,
                 onValueChange = { phoneNumber = it.take(20) },
-                label = { Text("Recipient Phone (+250...)") },
+                label = { Text(stringResource(R.string.recipient_phone_field)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 singleLine = true,
                 modifier = Modifier
@@ -762,7 +1041,7 @@ fun AddressEditorSheet(
             OutlinedTextField(
                 value = deliveryNote,
                 onValueChange = { deliveryNote = it.take(160) },
-                label = { Text("Gate Code or Rider Note (Optional)") },
+                label = { Text(stringResource(R.string.gate_note_field)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("address_note_input")
@@ -775,11 +1054,11 @@ fun AddressEditorSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Set as primary doorstep address",
+                        text = stringResource(R.string.set_primary_toggle_title),
                         style = MaterialTheme.typography.titleSmall
                     )
                     Text(
-                        text = "Used automatically at checkout",
+                        text = stringResource(R.string.set_primary_toggle_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -808,15 +1087,19 @@ fun AddressEditorSheet(
                     enabled = !isSaving,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.btn_cancel))
                 }
                 Button(
                     onClick = {
                         when {
-                            label.trim().isEmpty() -> validationError = "Please enter an address label."
-                            sector.trim().length < 2 -> validationError = "Please enter a valid sector."
-                            streetLandmark.trim().length < 3 -> validationError = "Please enter a street or landmark."
-                            phoneNumber.trim().length < 8 -> validationError = "Please enter a valid Rwandan phone number."
+                            label.trim().isEmpty() ->
+                                validationError = context.getString(R.string.val_enter_label)
+                            sector.trim().length < 2 ->
+                                validationError = context.getString(R.string.val_enter_sector)
+                            streetLandmark.trim().length < 3 ->
+                                validationError = context.getString(R.string.val_enter_landmark)
+                            phoneNumber.trim().length < 8 ->
+                                validationError = context.getString(R.string.val_enter_phone)
                             else -> {
                                 validationError = null
                                 onSave(
@@ -844,7 +1127,7 @@ fun AddressEditorSheet(
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Text("Save Address")
+                        Text(stringResource(R.string.btn_save_address))
                     }
                 }
             }
@@ -858,26 +1141,25 @@ fun SwitchStoreConfirmationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val currentName = prompt.currentStoreName.ifBlank { stringResource(R.string.msg_current_store_fallback) }
+    val newName = prompt.newStoreName.ifBlank { stringResource(R.string.msg_selected_store_fallback) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Start a fresh basket?") },
+        title = { Text(stringResource(R.string.switch_store_title)) },
         text = {
-            Text(
-                "Your basket currently has groceries from ${prompt.currentStoreName}. " +
-                    "Adding items from ${prompt.newStoreName} will replace your current basket so one rider can deliver smoothly."
-            )
+            Text(stringResource(R.string.switch_store_body, currentName, newName))
         },
         confirmButton = {
             Button(
                 onClick = onConfirm,
                 modifier = Modifier.testTag("confirm_switch_store_button")
             ) {
-                Text("Switch Store")
+                Text(stringResource(R.string.btn_switch_store))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Keep Current")
+                Text(stringResource(R.string.btn_keep_current))
             }
         }
     )

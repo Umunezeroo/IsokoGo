@@ -252,7 +252,9 @@ class IsokoRepository(
         recipientPhone: String,
         paymentMethod: PaymentMethod,
         deliveryQuote: DeliveryQuote,
-        deliveryNote: String
+        deliveryNote: String,
+        productNameResolver: (com.example.data.model.GroceryProduct) -> String = { it.name },
+        unitResolver: (com.example.data.model.GroceryProduct) -> String = { it.unit }
     ): Result<String> {
         var docPath = "users/$userId/orders"
         return try {
@@ -271,7 +273,7 @@ class IsokoRepository(
             val subtotal = cartLines.sumOf { it.lineTotalRwf }
             val totalQty = cartLines.sumOf { it.quantity }.toLong().coerceIn(1L, 200L)
             val summaryLines = cartLines.take(30).map { line ->
-                "${line.quantity}x ${line.product.name} (${line.product.unit}) — ${RwandaGroceryCatalog.formatRwf(line.lineTotalRwf)}"
+                "${line.quantity}x ${productNameResolver(line.product)} (${unitResolver(line.product)}) — ${RwandaGroceryCatalog.formatRwf(line.lineTotalRwf)}"
             }
             val orderCode = "ISK-${(1000..9999).random()}"
             val rider = RwandaGroceryCatalog.riderPool.random()

@@ -35,14 +35,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import com.example.R
 import com.example.auth.signOut
 import com.example.data.catalog.RwandaGroceryCatalog
 import com.example.data.firebase.UiState
 import com.example.data.model.DeliveryAddress
 import com.example.data.model.GroceryOrder
+import com.example.ui.components.LanguageSelectorCard
 
 @Composable
 fun ProfileScreen(
@@ -72,7 +75,7 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "Your Account",
+                text = stringResource(R.string.profile_title),
                 style = MaterialTheme.typography.headlineLarge
             )
 
@@ -101,12 +104,12 @@ fun ProfileScreen(
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = userName?.takeIf { it.isNotBlank() } ?: "IsokoGo Shopper",
+                            text = userName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.default_shopper_name),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = userEmail?.takeIf { it.isNotBlank() } ?: "Signed in with Google",
+                            text = userEmail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.signed_in_google),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -121,7 +124,7 @@ fun ProfileScreen(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "Cloud-synced across devices",
+                                text = stringResource(R.string.cloud_synced),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -137,16 +140,18 @@ fun ProfileScreen(
                 StatCard(
                     icon = Icons.AutoMirrored.Filled.ReceiptLong,
                     value = orderCount.toString(),
-                    label = "Total Orders",
+                    label = stringResource(R.string.stat_total_orders),
                     modifier = Modifier.weight(1f)
                 )
                 StatCard(
                     icon = Icons.Filled.LocationCity,
                     value = addressCount.toString(),
-                    label = "Saved Doors",
+                    label = stringResource(R.string.stat_saved_doors),
                     modifier = Modifier.weight(1f)
                 )
             }
+
+            LanguageSelectorCard()
 
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -159,12 +164,16 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Rwanda Delivery Network",
+                        text = stringResource(R.string.network_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "IsokoGo connects ${RwandaGroceryCatalog.stores.size} verified local markets, bakeries, and supermarkets across ${RwandaGroceryCatalog.cities.size} Rwandan cities with eco-friendly moto doorstep delivery.",
+                        text = stringResource(
+                            R.string.network_body,
+                            RwandaGroceryCatalog.stores.size,
+                            RwandaGroceryCatalog.cities.size
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -191,7 +200,7 @@ fun ProfileScreen(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Sign Out",
+                    text = stringResource(R.string.btn_sign_out),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )

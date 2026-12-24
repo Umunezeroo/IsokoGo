@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,7 +79,7 @@ fun OrdersScreen(
                 .fillMaxSize()
         ) {
             Text(
-                text = "Your Deliveries",
+                text = stringResource(R.string.orders_screen_title),
                 style = MaterialTheme.typography.headlineLarge,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
             )
@@ -101,7 +102,9 @@ fun OrdersScreen(
                             shape = MaterialTheme.shapes.large
                         ) {
                             Text(
-                                text = ordersState.message,
+                                text = ordersState.message.ifBlank {
+                                    stringResource(R.string.msg_err_load_orders)
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.padding(20.dp)
@@ -135,11 +138,11 @@ fun OrdersScreen(
                                         modifier = Modifier.size(48.dp)
                                     )
                                     Text(
-                                        text = "No grocery orders yet",
+                                        text = stringResource(R.string.orders_empty_title),
                                         style = MaterialTheme.typography.headlineSmall
                                     )
                                     Text(
-                                        text = "When you order from a local store in Rwanda, you can track your rider from market stall to doorstep right here.",
+                                        text = stringResource(R.string.orders_empty_body),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -147,7 +150,7 @@ fun OrdersScreen(
                                         onClick = onExploreMarkets,
                                         modifier = Modifier.testTag("empty_orders_explore_button")
                                     ) {
-                                        Text("Explore Local Markets")
+                                        Text(stringResource(R.string.btn_explore_markets))
                                     }
                                 }
                             }
@@ -204,7 +207,12 @@ private fun OrderSummaryCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${order.orderNumber} • ${order.city} • ${order.parsedDeliveryMode.title}",
+                        text = stringResource(
+                            R.string.order_meta_row,
+                            order.orderNumber,
+                            order.city,
+                            stringResource(order.parsedDeliveryMode.titleRes)
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -238,9 +246,16 @@ private fun OrderSummaryCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val baseSummary = stringResource(
+                    R.string.order_items_payment,
+                    order.itemCount.toInt(),
+                    stringResource(order.parsedPayment.titleRes)
+                )
+                val ratedSuffix = if (order.ratingStars != null) {
+                    " " + stringResource(R.string.order_rated_suffix, order.ratingStars.toInt())
+                } else ""
                 Text(
-                    text = "${order.itemCount} items • ${order.parsedPayment.title}" +
-                        if (order.ratingStars != null) " • Rated ${order.ratingStars}★" else "",
+                    text = baseSummary + ratedSuffix,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -290,11 +305,11 @@ fun OrderTrackingScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back to orders"
+                        contentDescription = stringResource(R.string.cd_back_to_orders)
                     )
                 }
                 Text(
-                    text = order?.orderNumber ?: "Delivery Tracking",
+                    text = order?.orderNumber ?: stringResource(R.string.delivery_tracking_title),
                     style = MaterialTheme.typography.headlineMedium
                 )
             }
@@ -313,7 +328,7 @@ fun OrderTrackingScreen(
                         ) {
                             CircularProgressIndicator()
                             Text(
-                                text = "Loading delivery details…",
+                                text = stringResource(R.string.loading_delivery_details),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -329,16 +344,16 @@ fun OrderTrackingScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
-                                    text = "Order not found",
+                                    text = stringResource(R.string.order_not_found_title),
                                     style = MaterialTheme.typography.headlineSmall
                                 )
                                 Text(
-                                    text = "This delivery record may have been removed or is still syncing.",
+                                    text = stringResource(R.string.order_not_found_body),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Button(onClick = onBack) {
-                                    Text("Back to Orders")
+                                    Text(stringResource(R.string.btn_back_to_orders))
                                 }
                             }
                         }
@@ -361,7 +376,7 @@ fun OrderTrackingScreen(
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.img_delivery_rider),
-                                contentDescription = "Electric moto grocery rider in Rwanda",
+                                contentDescription = stringResource(R.string.cd_delivery_rider),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -387,20 +402,25 @@ fun OrderTrackingScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = when (status) {
-                                                OrderStatus.PLACED -> "Confirmed with ${order.storeName}"
-                                                OrderStatus.PACKING -> "Packing fresh groceries"
-                                                OrderStatus.ON_THE_WAY -> "${order.riderName} is on the way"
-                                                OrderStatus.DELIVERED -> "Delivered to your door"
-                                                OrderStatus.CANCELLED -> "Order cancelled"
+                                                OrderStatus.PLACED -> stringResource(R.string.status_headline_placed, order.storeName)
+                                                OrderStatus.PACKING -> stringResource(R.string.status_headline_packing)
+                                                OrderStatus.ON_THE_WAY -> stringResource(R.string.status_headline_on_the_way, order.riderName)
+                                                OrderStatus.DELIVERED -> stringResource(R.string.status_headline_delivered)
+                                                OrderStatus.CANCELLED -> stringResource(R.string.status_headline_cancelled)
                                             },
                                             style = MaterialTheme.typography.titleLarge,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
                                             text = if (status.isTerminal) {
-                                                "${order.parsedDeliveryMode.title} • ${status.label}"
+                                                "${stringResource(order.parsedDeliveryMode.titleRes)} • ${stringResource(status.labelRes)}"
                                             } else {
-                                                "${order.parsedDeliveryMode.title} • Est. ${order.etaMinutes} min • Rider: ${order.riderName}"
+                                                stringResource(
+                                                    R.string.order_active_meta,
+                                                    stringResource(order.parsedDeliveryMode.titleRes),
+                                                    order.etaMinutes.toInt(),
+                                                    order.riderName
+                                                )
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -413,25 +433,25 @@ fun OrderTrackingScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     DeliveryStepRow(
                                         icon = Icons.Filled.ShoppingBag,
-                                        title = "Order received by ${order.storeName}",
+                                        title = stringResource(R.string.step_received, order.storeName),
                                         completed = status.stepIndex >= 0,
                                         active = status.stepIndex == 0
                                     )
                                     DeliveryStepRow(
                                         icon = Icons.Filled.Inventory2,
-                                        title = "Fresh items packed & sealed",
+                                        title = stringResource(R.string.step_packed),
                                         completed = status.stepIndex >= 1,
                                         active = status.stepIndex == 1
                                     )
                                     DeliveryStepRow(
                                         icon = Icons.Filled.DeliveryDining,
-                                        title = "Moto rider heading to ${order.city}",
+                                        title = stringResource(R.string.step_rider, order.city),
                                         completed = status.stepIndex >= 2,
                                         active = status.stepIndex == 2
                                     )
                                     DeliveryStepRow(
                                         icon = Icons.Filled.CheckCircle,
-                                        title = "Delivered at doorstep",
+                                        title = stringResource(R.string.step_delivered),
                                         completed = status.stepIndex >= 3,
                                         active = status.stepIndex == 3
                                     )
@@ -456,10 +476,10 @@ fun OrderTrackingScreen(
                                 ) {
                                     Text(
                                         when (status) {
-                                            OrderStatus.PLACED -> "Simulate: Start Packing"
-                                            OrderStatus.PACKING -> "Simulate: Rider Dispatched"
-                                            OrderStatus.ON_THE_WAY -> "Simulate: Mark Delivered"
-                                            else -> "Update"
+                                            OrderStatus.PLACED -> stringResource(R.string.sim_start_packing)
+                                            OrderStatus.PACKING -> stringResource(R.string.sim_rider_dispatched)
+                                            OrderStatus.ON_THE_WAY -> stringResource(R.string.sim_mark_delivered)
+                                            else -> stringResource(R.string.btn_update)
                                         }
                                     )
                                 }
@@ -473,7 +493,7 @@ fun OrderTrackingScreen(
                                         ),
                                         modifier = Modifier.testTag("cancel_order_button")
                                     ) {
-                                        Text("Cancel")
+                                        Text(stringResource(R.string.btn_cancel))
                                     }
                                 }
                             }
@@ -494,12 +514,12 @@ fun OrderTrackingScreen(
                                 ) {
                                     if (order.ratingStars == null) {
                                         Text(
-                                            text = "Rate ${order.storeName} & Delivery",
+                                            text = stringResource(R.string.rate_store_title, order.storeName),
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "Help Rwandan shoppers trust verified local sellers.",
+                                            text = stringResource(R.string.rate_store_subtitle),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -515,7 +535,7 @@ fun OrderTrackingScreen(
                                                         } else {
                                                             Icons.Outlined.StarOutline
                                                         },
-                                                        contentDescription = "Rate $star stars",
+                                                        contentDescription = stringResource(R.string.cd_rate_stars, star),
                                                         tint = if (star <= selectedStars) {
                                                             MaterialTheme.colorScheme.tertiary
                                                         } else {
@@ -528,7 +548,7 @@ fun OrderTrackingScreen(
                                         OutlinedTextField(
                                             value = reviewComment,
                                             onValueChange = { reviewComment = it.take(200) },
-                                            label = { Text("Share feedback on freshness or rider (optional)") },
+                                            label = { Text(stringResource(R.string.rate_comment_label)) },
                                             singleLine = true,
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -548,9 +568,9 @@ fun OrderTrackingScreen(
                                                     strokeWidth = 2.dp
                                                 )
                                                 Spacer(modifier = Modifier.width(8.dp))
-                                                Text("Submitting Review…")
+                                                Text(stringResource(R.string.submitting_review))
                                             } else {
-                                                Text("Submit $selectedStars-Star Review")
+                                                Text(stringResource(R.string.submit_stars_review, selectedStars))
                                             }
                                         }
                                     } else {
@@ -564,7 +584,11 @@ fun OrderTrackingScreen(
                                                 tint = MaterialTheme.colorScheme.tertiary
                                             )
                                             Text(
-                                                text = "You rated ${order.storeName}: ${order.ratingStars}/5 stars",
+                                                text = stringResource(
+                                                    R.string.you_rated_store,
+                                                    order.storeName,
+                                                    order.ratingStars.toInt()
+                                                ),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -595,7 +619,7 @@ fun OrderTrackingScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "Delivery Details",
+                                    text = stringResource(R.string.delivery_details_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -604,13 +628,17 @@ fun OrderTrackingScreen(
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 Text(
-                                    text = "Phone: ${order.recipientPhone} • Payment: ${order.parsedPayment.title}",
+                                    text = stringResource(
+                                        R.string.phone_payment_line,
+                                        order.recipientPhone,
+                                        stringResource(order.parsedPayment.titleRes)
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 if (!order.deliveryNote.isNullOrBlank()) {
                                     Text(
-                                        text = "Note: ${order.deliveryNote}",
+                                        text = stringResource(R.string.note_line, order.deliveryNote),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.secondary
                                     )
@@ -619,7 +647,7 @@ fun OrderTrackingScreen(
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
                                 Text(
-                                    text = "Items (${order.itemCount})",
+                                    text = stringResource(R.string.items_section_title, order.itemCount.toInt()),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -636,7 +664,10 @@ fun OrderTrackingScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("Subtotal", style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        stringResource(R.string.subtotal_label),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
                                     Text(
                                         RwandaGroceryCatalog.formatRwf(order.subtotalRwf),
                                         style = MaterialTheme.typography.bodySmall
@@ -646,7 +677,13 @@ fun OrderTrackingScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("Delivery Fee (${order.parsedDeliveryMode.title})", style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        stringResource(
+                                            R.string.delivery_fee_mode,
+                                            stringResource(order.parsedDeliveryMode.titleRes)
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
                                     Text(
                                         RwandaGroceryCatalog.formatRwf(order.deliveryFeeRwf),
                                         style = MaterialTheme.typography.bodySmall
@@ -658,7 +695,7 @@ fun OrderTrackingScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            "Route Optimization Savings",
+                                            stringResource(R.string.route_opt_savings),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -675,7 +712,7 @@ fun OrderTrackingScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        "Total",
+                                        stringResource(R.string.total_label),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )

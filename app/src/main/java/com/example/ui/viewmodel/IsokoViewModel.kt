@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.R
 import com.example.data.catalog.RwandaGroceryCatalog
 import com.example.data.firebase.UiState
 import com.example.data.model.CartLine
@@ -16,6 +17,7 @@ import com.example.data.model.PaymentMethod
 import com.example.data.model.RwandaCity
 import com.example.data.model.StoreCategory
 import com.example.data.repository.IsokoRepository
+import com.example.i18n.UiText
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,7 +83,7 @@ class IsokoViewModel(
             if (firestoreError == null && error is CancellationException) throw error
             val rootError = firestoreError ?: error
             Log.w(TAG, "Error observing addresses", rootError)
-            emit(UiState.Error(rootError.message ?: "Unable to load saved addresses"))
+            emit(UiState.Error(rootError.message ?: ""))
         }
         .stateIn(
             scope = viewModelScope,
@@ -98,7 +100,7 @@ class IsokoViewModel(
             if (firestoreError == null && error is CancellationException) throw error
             val rootError = firestoreError ?: error
             Log.w(TAG, "Error observing orders", rootError)
-            emit(UiState.Error(rootError.message ?: "Unable to load orders"))
+            emit(UiState.Error(rootError.message ?: ""))
         }
         .stateIn(
             scope = viewModelScope,
@@ -134,8 +136,8 @@ class IsokoViewModel(
     private val _isSubmitting = MutableStateFlow(false)
     val isSubmitting: StateFlow<Boolean> = _isSubmitting.asStateFlow()
 
-    private val _feedbackMessage = MutableStateFlow<String?>(null)
-    val feedbackMessage: StateFlow<String?> = _feedbackMessage.asStateFlow()
+    private val _feedbackMessage = MutableStateFlow<UiText?>(null)
+    val feedbackMessage: StateFlow<UiText?> = _feedbackMessage.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -181,15 +183,18 @@ class IsokoViewModel(
     fun addProductToCart(product: GroceryProduct, showAddedFeedback: Boolean = false) {
         val stockLeft = availableStock(product)
         if (stockLeft <= 0) {
-            _feedbackMessage.value = "${product.name} is currently out of stock."
+            _feedbackMessage.value = UiText.Resource(
+                R.string.msg_out_of_stock,
+                listOf(UiText.StringRef(product.nameRes))
+            )
             return
         }
 
         val current = _cart.value
         val existingStoreId = current.storeId
         if (existingStoreId != null && existingStoreId != product.storeId && current.quantities.isNotEmpty()) {
-            val currentName = RwandaGroceryCatalog.getStoreById(existingStoreId)?.name ?: "current store"
-            val newName = RwandaGroceryCatalog.getStoreById(product.storeId)?.name ?: "selected store"
+            val currentName = RwandaGroceryCatalog.getStoreById(existingStoreId)?.name ?: ""
+            val newName = RwandaGroceryCatalog.getStoreById(product.storeId)?.name ?: ""
             _switchStorePrompt.value = SwitchStorePrompt(
                 pendingProduct = product,
                 currentStoreName = currentName,
@@ -200,7 +205,10 @@ class IsokoViewModel(
 
         val currentQty = current.quantities[product.id] ?: 0
         if (currentQty >= stockLeft) {
-            _feedbackMessage.value = "Only $stockLeft available in stock for ${product.name}."
+            _feedbackMessage.value = UiText.Resource(
+                R.string.msg_stock_limit,
+                listOf(stockLeft, UiText.StringRef(product.nameRes))
+            )
             return
         }
 
@@ -210,7 +218,10 @@ class IsokoViewModel(
             state.copy(storeId = product.storeId, quantities = updated)
         }
         if (showAddedFeedback) {
-            _feedbackMessage.value = "Added ${product.name} (${currentQty + 1} in basket)"
+            _feedbackMessage.value = UiText.Resource(
+                R.string.msg_added_to_basket,
+                listOf(UiText.StringRef(product.nameRes), currentQty + 1)
+            )
         }
     }
 
@@ -218,7 +229,10 @@ class IsokoViewModel(
         val prompt = _switchStorePrompt.value ?: return
         if (availableStock(prompt.pendingProduct) <= 0) {
             _switchStorePrompt.value = null
-            _feedbackMessage.value = "${prompt.pendingProduct.name} is out of stock."
+            _feedbackMessage.value = UiText.Resource(
+                R.string.msg_out_of_stock,
+                listOf(UiText.StringRef(prompt.pendingProduct.nameRes))
+            )
             return
         }
         _cart.update { state ->
@@ -227,7 +241,12 @@ class IsokoViewModel(
                 quantities = mapOf(prompt.pendingProduct.id to 1)
             )
         }
-        _feedbackMessage.value = "Started basket at ${prompt.newStoreName}"
+        _feedbackMessage.value = UiText.Resource(
+            R.string.msg_started_basket_at,
+            listOf(
+                prompt.newStoreName.ifBlank { UiText.StringRef(R.string.msg_selected_store_fallback) }
+            )
+        )
         _switchStorePrompt.value = null
     }
 
@@ -297,10 +316,13 @@ class IsokoViewModel(
             result.onSuccess {
                 val matchedCity = RwandaGroceryCatalog.getCityByName(city)
                 selectCity(matchedCity, sector)
-                _feedbackMessage.value = if (existingId == null) "Delivery address saved" else "Delivery address updated"
+                _feedbackMessage.value = UiText.Resource(
+                    if (existingId == null) R.string.msg_address_saved else R.string.msg_address_updated
+                )
                 onSaved()
             }.onFailure { err ->
-                _feedbackMessage.value = err.message ?: "Could not save delivery address"
+                _feedbackMessage.value = err.message?.takeIf { it.isNotBlank() }?.let { UiText.Dynamic(it) }
+                    ?: UiText.Resource(R.string.msg_err_save_address)
             }
         }
     }
@@ -312,9 +334,13 @@ class IsokoViewModel(
             result.onSuccess {
                 val matchedCity = RwandaGroceryCatalog.getCityByName(address.city)
                 selectCity(matchedCity, address.sector)
-                _feedbackMessage.value = "Active delivery set to ${address.label} (${address.city})"
+                _feedbackMessage.value = UiText.Resource(
+                    R.string.msg_primary_address_set,
+                    listOf(address.label, address.city)
+                )
             }.onFailure { err ->
-                _feedbackMessage.value = err.message ?: "Failed to switch primary address"
+                _feedbackMessage.value = err.message?.takeIf { it.isNotBlank() }?.let { UiText.Dynamic(it) }
+                    ?: UiText.Resource(R.string.msg_err_switch_primary)
             }
         }
     }
@@ -323,9 +349,10 @@ class IsokoViewModel(
         viewModelScope.launch {
             val result = repository.deleteAddress(currentUserId, addressId)
             result.onSuccess {
-                _feedbackMessage.value = "Address removed"
+                _feedbackMessage.value = UiText.Resource(R.string.msg_address_removed)
             }.onFailure { err ->
-                _feedbackMessage.value = err.message ?: "Failed to delete address"
+                _feedbackMessage.value = err.message?.takeIf { it.isNotBlank() }?.let { UiText.Dynamic(it) }
+                    ?: UiText.Resource(R.string.msg_err_delete_address)
             }
         }
     }
@@ -335,32 +362,46 @@ class IsokoViewModel(
         deliveryCity: String,
         deliverySector: String,
         recipientPhone: String,
+        productNameResolver: (GroceryProduct) -> String = { it.name },
+        unitResolver: (GroceryProduct) -> String = { it.unit },
         onOrderPlaced: (orderId: String) -> Unit
     ) {
         val currentCart = _cart.value
         val store = currentCart.store
         if (store == null || currentCart.lines.isEmpty()) {
-            _feedbackMessage.value = "Add groceries to your basket before placing an order."
+            _feedbackMessage.value = UiText.Resource(R.string.msg_basket_empty_order)
             return
         }
 
         if (!deliveryCity.trim().equals(store.cityName, ignoreCase = true)) {
-            _feedbackMessage.value = "${store.name} delivers in ${store.cityName}. Select or add a ${store.cityName} address."
+            _feedbackMessage.value = UiText.Resource(
+                R.string.msg_store_city_delivery_mismatch,
+                listOf(store.name, store.cityName, store.cityName)
+            )
             return
         }
 
         if (currentCart.subtotalRwf < store.minOrderRwf) {
             val remaining = store.minOrderRwf - currentCart.subtotalRwf
-            _feedbackMessage.value = "Add ${RwandaGroceryCatalog.formatRwf(remaining)} more to meet ${store.name}'s ${RwandaGroceryCatalog.formatRwf(store.minOrderRwf)} minimum order."
+            _feedbackMessage.value = UiText.Resource(
+                R.string.msg_min_order_needed,
+                listOf(
+                    RwandaGroceryCatalog.formatRwf(remaining),
+                    store.name,
+                    RwandaGroceryCatalog.formatRwf(store.minOrderRwf)
+                )
+            )
             return
         }
 
-        // Verify accurate stock availability before order submission
         val outOfStockLine = currentCart.lines.firstOrNull { line ->
             line.quantity > availableStock(line.product)
         }
         if (outOfStockLine != null) {
-            _feedbackMessage.value = "${outOfStockLine.product.name} only has ${availableStock(outOfStockLine.product)} left in stock."
+            _feedbackMessage.value = UiText.Resource(
+                R.string.msg_line_stock_left,
+                listOf(UiText.StringRef(outOfStockLine.product.nameRes), availableStock(outOfStockLine.product))
+            )
             return
         }
 
@@ -381,7 +422,9 @@ class IsokoViewModel(
                 recipientPhone = recipientPhone,
                 paymentMethod = currentCart.selectedPayment,
                 deliveryQuote = quote,
-                deliveryNote = currentCart.deliveryNote
+                deliveryNote = currentCart.deliveryNote,
+                productNameResolver = productNameResolver,
+                unitResolver = unitResolver
             )
             _isSubmitting.value = false
             result.onSuccess { orderId ->
@@ -394,10 +437,11 @@ class IsokoViewModel(
                     next
                 }
                 clearCart()
-                _feedbackMessage.value = "Order confirmed! Rider is being dispatched."
+                _feedbackMessage.value = UiText.Resource(R.string.msg_order_confirmed)
                 onOrderPlaced(orderId)
             }.onFailure { err ->
-                _feedbackMessage.value = err.message ?: "Could not place order"
+                _feedbackMessage.value = err.message?.takeIf { it.isNotBlank() }?.let { UiText.Dynamic(it) }
+                    ?: UiText.Resource(R.string.msg_err_place_order)
             }
         }
     }
@@ -408,7 +452,8 @@ class IsokoViewModel(
             val result = repository.advanceOrderStatus(currentUserId, order)
             _isSubmitting.value = false
             result.onFailure { err ->
-                _feedbackMessage.value = err.message ?: "Could not update delivery status"
+                _feedbackMessage.value = err.message?.takeIf { it.isNotBlank() }?.let { UiText.Dynamic(it) }
+                    ?: UiText.Resource(R.string.msg_err_update_status)
             }
         }
     }
@@ -430,9 +475,13 @@ class IsokoViewModel(
                         next
                     }
                 }
-                _feedbackMessage.value = "Order ${order.orderNumber} cancelled"
+                _feedbackMessage.value = UiText.Resource(
+                    R.string.msg_order_cancelled,
+                    listOf(order.orderNumber)
+                )
             }.onFailure { err ->
-                _feedbackMessage.value = err.message ?: "Could not cancel order"
+                _feedbackMessage.value = err.message?.takeIf { it.isNotBlank() }?.let { UiText.Dynamic(it) }
+                    ?: UiText.Resource(R.string.msg_err_cancel_order)
             }
         }
     }
@@ -443,9 +492,13 @@ class IsokoViewModel(
             val result = repository.rateDeliveredOrder(currentUserId, order, stars, comment)
             _isSubmitting.value = false
             result.onSuccess {
-                _feedbackMessage.value = "Thanks for rating ${order.storeName}!"
+                _feedbackMessage.value = UiText.Resource(
+                    R.string.msg_thanks_rating,
+                    listOf(order.storeName)
+                )
             }.onFailure { err ->
-                _feedbackMessage.value = err.message ?: "Could not submit review"
+                _feedbackMessage.value = err.message?.takeIf { it.isNotBlank() }?.let { UiText.Dynamic(it) }
+                    ?: UiText.Resource(R.string.msg_err_submit_review)
             }
         }
     }

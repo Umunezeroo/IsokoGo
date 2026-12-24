@@ -59,6 +59,8 @@ import com.example.R
 import com.example.auth.attemptAutoSignIn
 import com.example.auth.onGoogleSignInClicked
 import com.example.data.catalog.RwandaGroceryCatalog
+import com.example.ui.components.LanguagePillButton
+import com.example.ui.components.LanguageSelectorBottomSheet
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -72,6 +74,11 @@ fun AuthScreen(
     var isAttemptingAuto by remember { mutableStateOf(true) }
     var isSigningIn by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showLanguageSheet by remember { mutableStateOf(false) }
+
+    if (showLanguageSheet) {
+        LanguageSelectorBottomSheet(onDismiss = { showLanguageSheet = false })
+    }
 
     LaunchedEffect(Unit) {
         attemptAutoSignIn(
@@ -103,17 +110,32 @@ fun AuthScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                // Top Language Switcher Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    LanguagePillButton(onClick = { showLanguageSheet = true })
+                }
+
                 // Hero Artwork Card
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(250.dp)
+                        .height(240.dp)
                         .clip(MaterialTheme.shapes.extraLarge)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_hero_kigali_market),
-                        contentDescription = "Rwandan fresh produce market stall",
+                        contentDescription = stringResource(R.string.auth_hero_cd),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -151,7 +173,7 @@ fun AuthScreen(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "RWANDA DOORSTEP GROCERIES",
+                                    text = stringResource(R.string.auth_hero_badge),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onTertiary,
                                     fontWeight = FontWeight.Bold
@@ -178,14 +200,14 @@ fun AuthScreen(
                 ) {
                     HighlightBadge(
                         icon = Icons.Filled.Storefront,
-                        title = "Local Markets",
-                        subtitle = "Verified stalls & shops",
+                        title = stringResource(R.string.auth_highlight_markets_title),
+                        subtitle = stringResource(R.string.auth_highlight_markets_subtitle),
                         modifier = Modifier.weight(1f)
                     )
                     HighlightBadge(
                         icon = Icons.Filled.LocalShipping,
-                        title = "Moto Delivery",
-                        subtitle = "25–40 min to gate",
+                        title = stringResource(R.string.auth_highlight_delivery_title),
+                        subtitle = stringResource(R.string.auth_highlight_delivery_subtitle),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -211,7 +233,7 @@ fun AuthScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Delivering across 8 Rwandan cities",
+                                text = stringResource(R.string.auth_cities_strip_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -300,7 +322,11 @@ fun AuthScreen(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = if (isAttemptingAuto) "Checking account…" else stringResource(R.string.signing_in),
+                            text = if (isAttemptingAuto) {
+                                stringResource(R.string.checking_account)
+                            } else {
+                                stringResource(R.string.signing_in)
+                            },
                             style = MaterialTheme.typography.titleSmall
                         )
                     } else {
@@ -313,7 +339,7 @@ fun AuthScreen(
                 }
 
                 Text(
-                    text = "Sign in to save your doorstep addresses, track riders live, and keep your order history.",
+                    text = stringResource(R.string.auth_footer_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp)

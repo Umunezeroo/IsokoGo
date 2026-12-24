@@ -180,10 +180,12 @@ fun IsokoApp(
             currentRoute == IsokoRoutes.CART
         )
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activeLanguage = com.example.i18n.LocalAppLanguage.current
     val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(feedbackMessage) {
+    LaunchedEffect(feedbackMessage, activeLanguage) {
         val msg = feedbackMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
+        snackbarHostState.showSnackbar(msg.resolve(context))
         viewModel.consumeFeedbackMessage()
     }
 
@@ -373,11 +375,11 @@ fun IsokoApp(
                                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
                                     ) {
                                         Text(
-                                            text = "Store unavailable",
+                                            text = stringResource(R.string.store_unavailable),
                                             style = MaterialTheme.typography.headlineSmall
                                         )
                                         Button(onClick = { navController.popBackStack() }) {
-                                            Text("Back to Markets")
+                                            Text(stringResource(R.string.back_to_markets))
                                         }
                                     }
                                 }
@@ -404,7 +406,14 @@ fun IsokoApp(
                             onDeliveryNoteChange = viewModel::updateDeliveryNote,
                             onSaveAddress = viewModel::saveAddress,
                             onPlaceOrder = { addressText, deliveryCity, deliverySector, phone ->
-                                viewModel.placeOrder(addressText, deliveryCity, deliverySector, phone) { orderId ->
+                                viewModel.placeOrder(
+                                    deliveryAddressText = addressText,
+                                    deliveryCity = deliveryCity,
+                                    deliverySector = deliverySector,
+                                    recipientPhone = phone,
+                                    productNameResolver = { context.getString(it.nameRes) },
+                                    unitResolver = { context.getString(it.unitRes) }
+                                ) { orderId ->
                                     navController.navigate(IsokoRoutes.orderTracking(orderId)) {
                                         popUpTo(IsokoRoutes.EXPLORE)
                                     }
