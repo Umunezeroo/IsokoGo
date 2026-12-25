@@ -1,0 +1,119 @@
+name: Android APK Build
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build IsokoGo APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Restore app/google-services.json from GitHub Secret
+        env:
+          GOOGLE_SERVICES_JSON_SECRET: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "${GOOGLE_SERVICES_JSON_SECRET}" ]; then
+            python3 - <<'PY'
+          import base64, json, os, sys
+
+          raw = os.environ["GOOGLE_SERVICES_JSON_SECRET"].strip()
+          if raw.startswith("{"):
+              decoded = raw
+          else:
+              decoded = base64.b64decode(raw).decode("utf-8")
+
+          data = json.loads(decoded)
+          clients = data.get("client", [])
+          packages = [
+              c.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              for c in clients
+          ]
+          expected_pkg = "com.aistudio.isokogo.kglrwa"
+          if expected_pkg not in packages:
+              print(f"::error::google-services.json does not contain Android package '{expected_pkg}'. Found: {packages}", file=sys.stderr)
+              sys.exit(1)
+
+          with open("app/google-services.json", "w", encoding="utf-8") as f:
+              f.write(decoded)
+          print("Successfully restored app/google-services.json for com.aistudio.isokogo.kglrwa")
+          PY
+          elif [ -f "app/google-services.json" ]; then
+            echo "Using committed app/google-services.json"
+          else
+            echo "::error::Missing app/google-services.json and GitHub Secret GOOGLE_SERVICES_JSON is not set. Add GOOGLE_SERVICES_JSON in Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Restore debug keystore for APK signing
+        run: |
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            base64 --decode debug.keystore.base64 > debug.keystore
+            echo "Restored debug.keystore from debug.keystore.base64"
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run unit tests and build Debug APK
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IsokoGo-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Restore release keystore and build signed Release APK (optional)
+        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import base64, os
+          raw = os.environ["RELEASE_KEYSTORE_BASE64"].strip()
+          with open(os.environ["KEYSTORE_PATH"], "wb") as f:
+              f.write(base64.b64decode(raw))
+          PY
+          ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Upload Release APK artifact
+        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: IsokoGo-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Clean up sensitive temporary build files
+        if: always()
+        env:
+          HAS_GOOGLE_SERVICES_SECRET: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
+        run: |
+          rm -f my-upload-key.jks
+          if [ "${HAS_GOOGLE_SERVICES_SECRET}" = "true" ]; then
+            rm -f app/google-services.json
+          fi
