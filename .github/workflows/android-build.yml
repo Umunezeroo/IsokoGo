@@ -21,6 +21,45 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Create app/google-services.json from GitHub Secret
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.google_services_json }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, sys
+
+          raw = os.environ.get("GOOGLE_SERVICES_JSON", "").strip()
+          if not raw:
+              if os.path.exists("app/google-services.json"):
+                  print("Using existing app/google-services.json")
+                  sys.exit(0)
+              print("::error::GitHub Secret GOOGLE_SERVICES_JSON is missing or empty.", file=sys.stderr)
+              sys.exit(1)
+
+          try:
+              content = raw if raw.startswith("{") else base64.b64decode(raw).decode("utf-8")
+              parsed = json.loads(content)
+          except Exception:
+              print("::error::GOOGLE_SERVICES_JSON does not contain valid JSON.", file=sys.stderr)
+              sys.exit(1)
+
+          os.makedirs("app", exist_ok=True)
+          with open("app/google-services.json", "w", encoding="utf-8") as f:
+              json.dump(parsed, f, indent=2)
+              f.write("\n")
+
+          print("Successfully wrote app/google-services.json")
+          PY
+
+      - name: Restore debug keystore
+        run: |
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            base64 --decode debug.keystore.base64 > debug.keystore
+          fi
+
       - name: Build APK
         run: |
           chmod +x ./gradlew
@@ -32,3 +71,12 @@ jobs:
           name: IsokoGo-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Clean up generated Firebase config
+        if: always()
+        env:
+          HAS_SECRET: ${{ secrets.google_services_json != '' }}
+        run: |
+          if [ "${HAS_SECRET}" = "true" ]; then
+            rm -f app/google-services.json
+          fi
