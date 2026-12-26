@@ -1,4 +1,3 @@
-
 name: IsokoGo Android APK Build
 
 on:
@@ -28,7 +27,7 @@ jobs:
 
       - name: Create app/google-services.json from GitHub Secret
         env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.google_services_json }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           python3 - <<'PY'
           import base64, json, os, sys
@@ -53,41 +52,57 @@ jobs:
               json.dump(parsed, f, indent=2)
               f.write("\n")
 
-          print("Successfully wrote app/google-services.json")
+          print("Successfully restored app/google-services.json")
           PY
 
-      - name: Restore debug keystore
+      - name: Restore persistent debug keystore
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ -f debug.keystore ]; then
-            echo "Using existing debug.keystore"
-          elif [ -n "${DEBUG_KEYSTORE_BASE64}" ]; then
-            python3 - <<'PY'
-          import base64, os
-          with open("debug.keystore", "wb") as f:
-              f.write(base64.b64decode(os.environ["DEBUG_KEYSTORE_BASE64"].strip()))
-          print("Restored debug.keystore from DEBUG_KEYSTORE_BASE64 secret")
+          python3 - <<'PY'
+          import base64, os, sys
+
+          secret_b64 = os.environ.get("DEBUG_KEYSTORE_BASE64", "").strip()
+
+          if os.path.exists("debug.keystore"):
+              print("Using existing debug.keystore")
+              sys.exit(0)
+
+          if secret_b64:
+              try:
+                  decoded = base64.b64decode(secret_b64, validate=True)
+              except Exception:
+                  print("::error::GitHub Secret DEBUG_KEYSTORE_BASE64 is not valid Base64.", file=sys.stderr)
+                  sys.exit(1)
+              if not decoded:
+                  print("::error::GitHub Secret DEBUG_KEYSTORE_BASE64 decoded to empty bytes.", file=sys.stderr)
+                  sys.exit(1)
+              with open("debug.keystore", "wb") as f:
+                  f.write(decoded)
+              print("Successfully restored persistent debug.keystore from DEBUG_KEYSTORE_BASE64 secret")
+              sys.exit(0)
+
+          if os.path.exists("debug.keystore.base64"):
+              try:
+                  with open("debug.keystore.base64", "r", encoding="utf-8") as src:
+                      decoded = base64.b64decode(src.read().strip(), validate=True)
+              except Exception:
+                  print("::error::Repository file debug.keystore.base64 is not valid Base64.", file=sys.stderr)
+                  sys.exit(1)
+              if not decoded:
+                  print("::error::Repository file debug.keystore.base64 decoded to empty bytes.", file=sys.stderr)
+                  sys.exit(1)
+              with open("debug.keystore", "wb") as dst:
+                  dst.write(decoded)
+              print("Successfully restored persistent debug.keystore from debug.keystore.base64")
+              sys.exit(0)
+
+          print(
+              "::error::Persistent debug keystore missing. Push debug.keystore.base64 to the repository root OR set the DEBUG_KEYSTORE_BASE64 GitHub Actions secret. Never generate a temporary keystore because Google Sign-In requires the registered SHA-1 fingerprint.",
+              file=sys.stderr,
+          )
+          sys.exit(1)
           PY
-          elif [ -f debug.keystore.base64 ]; then
-            python3 - <<'PY'
-          import base64
-          with open("debug.keystore.base64", "r", encoding="utf-8") as src, open("debug.keystore", "wb") as dst:
-              dst.write(base64.b64decode(src.read().strip()))
-          print("Restored debug.keystore from debug.keystore.base64")
-          PY
-          else
-            echo "::warning::debug.keystore.base64 not found in repository; generating a temporary CI debug.keystore (push debug.keystore.base64 for Google Sign-In SHA-1 matching)."
-            keytool -genkeypair -noprompt -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
 
       - name: Build APK
         run: |
@@ -101,11 +116,15 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-      - name: Clean up generated Firebase config
+      - name: Clean up sensitive build files
         if: always()
         env:
-          HAS_SECRET: ${{ secrets.google_services_json != '' }}
+          HAS_GOOGLE_SERVICES_SECRET: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
+          HAS_DEBUG_KEYSTORE_SECRET: ${{ secrets.DEBUG_KEYSTORE_BASE64 != '' }}
         run: |
-          if [ "${HAS_SECRET}" = "true" ]; then
+          if [ "${HAS_GOOGLE_SERVICES_SECRET}" = "true" ]; then
             rm -f app/google-services.json
+          fi
+          if [ "${HAS_DEBUG_KEYSTORE_SECRET}" = "true" ] || [ -f debug.keystore.base64 ]; then
+            rm -f debug.keystore
           fi
