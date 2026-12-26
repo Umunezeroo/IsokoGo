@@ -875,7 +875,7 @@ fun CitySelectorBottomSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddressEditorSheet(
     initialAddress: DeliveryAddress?,
@@ -1016,6 +1016,28 @@ fun AddressEditorSheet(
                     .fillMaxWidth()
                     .testTag("address_sector_input")
             )
+
+            Text(
+                text = stringResource(R.string.quick_pick_sector_label),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                selectedCity.sectors.forEach { citySector ->
+                    val isSelected = sector.equals(citySector, ignoreCase = true)
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { sector = citySector },
+                        label = { Text(citySector) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("editor_sector_chip_${citySector.lowercase()}")
+                    )
+                }
+            }
 
             OutlinedTextField(
                 value = streetLandmark,

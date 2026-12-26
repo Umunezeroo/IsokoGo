@@ -67,7 +67,8 @@ fun OrdersScreen(
     ordersState: UiState<List<GroceryOrder>>,
     onOpenOrder: (GroceryOrder) -> Unit,
     onExploreMarkets: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRetry: () -> Unit = {}
 ) {
     Box(
         modifier = modifier.fillMaxSize(),
@@ -99,16 +100,28 @@ fun OrdersScreen(
                     ) {
                         Surface(
                             color = MaterialTheme.colorScheme.errorContainer,
-                            shape = MaterialTheme.shapes.large
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = ordersState.message.ifBlank {
-                                    stringResource(R.string.msg_err_load_orders)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(20.dp)
-                            )
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = ordersState.message.ifBlank {
+                                        stringResource(R.string.msg_err_load_orders)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                Button(
+                                    onClick = onRetry,
+                                    modifier = Modifier.testTag("retry_orders_button")
+                                ) {
+                                    Text(stringResource(R.string.btn_retry))
+                                }
+                            }
                         }
                     }
                 }
@@ -279,7 +292,9 @@ fun OrderTrackingScreen(
     onAdvanceStatus: (GroceryOrder) -> Unit,
     onCancelOrder: (GroceryOrder) -> Unit,
     onRateOrder: (GroceryOrder, Int, String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    ordersErrorMessage: String? = null,
+    onRetryOrders: () -> Unit = {}
 ) {
     var selectedStars by remember(order?.id) { mutableIntStateOf(5) }
     var reviewComment by remember(order?.id) { mutableStateOf("") }
@@ -331,6 +346,32 @@ fun OrderTrackingScreen(
                                 text = stringResource(R.string.loading_delivery_details),
                                 style = MaterialTheme.typography.bodyMedium
                             )
+                        }
+                    } else if (ordersErrorMessage != null) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = MaterialTheme.shapes.extraLarge,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = ordersErrorMessage.ifBlank {
+                                        stringResource(R.string.msg_err_load_orders)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                Button(
+                                    onClick = onRetryOrders,
+                                    modifier = Modifier.testTag("retry_tracking_orders_button")
+                                ) {
+                                    Text(stringResource(R.string.btn_retry))
+                                }
+                            }
                         }
                     } else {
                         Surface(

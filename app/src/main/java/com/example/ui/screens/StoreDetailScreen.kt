@@ -226,12 +226,12 @@ fun StoreDetailScreen(
                                     tint = Color(0xFFFFCA45),
                                     modifier = Modifier.size(16.dp)
                                 )
-                                val effectiveRating = if (extraReviewsCount > 0) {
-                                    val totalPoints = store.rating * store.reviewCount + extraRatingSum
-                                    ((totalPoints / (store.reviewCount + extraReviewsCount)) * 10.0).toInt() / 10.0
-                                } else {
-                                    store.rating
-                                }
+                                val effectiveRating = RwandaGroceryCatalog.effectiveRating(
+                                    baseRating = store.rating,
+                                    baseReviewCount = store.reviewCount,
+                                    extraReviews = extraReviewsCount,
+                                    extraRatingSum = extraRatingSum
+                                )
                                 Text(
                                     text = "$effectiveRating (${store.reviewCount + extraReviewsCount})",
                                     style = MaterialTheme.typography.labelMedium,

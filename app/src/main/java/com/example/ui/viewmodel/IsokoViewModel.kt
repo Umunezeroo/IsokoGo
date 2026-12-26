@@ -20,12 +20,15 @@ import com.example.data.repository.IsokoRepository
 import com.example.i18n.UiText
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -74,16 +77,24 @@ class IsokoViewModel(
     private val currentUserId: String
 ) : ViewModel() {
 
-    val addressesState: StateFlow<UiState<List<DeliveryAddress>>> = repository.observeAddresses(currentUserId)
-        .map<List<DeliveryAddress>, UiState<List<DeliveryAddress>>> { UiState.Success(it) }
-        .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val rootError = firestoreError ?: error
-            Log.w(TAG, "Error observing addresses", rootError)
-            emit(UiState.Error(rootError.message ?: ""))
+    private val addressesRetryTrigger = MutableStateFlow(0)
+    private val ordersRetryTrigger = MutableStateFlow(0)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val addressesState: StateFlow<UiState<List<DeliveryAddress>>> = addressesRetryTrigger
+        .flatMapLatest {
+            repository.observeAddresses(currentUserId)
+                .map<List<DeliveryAddress>, UiState<List<DeliveryAddress>>> { UiState.Success(it) }
+                .onStart { emit(UiState.Loading) }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val rootError = firestoreError ?: error
+                    Log.w(TAG, "Error observing addresses", rootError)
+                    emit(UiState.Error(rootError.message ?: ""))
+                }
         }
         .stateIn(
             scope = viewModelScope,
@@ -91,22 +102,35 @@ class IsokoViewModel(
             initialValue = UiState.Loading
         )
 
-    val ordersState: StateFlow<UiState<List<GroceryOrder>>> = repository.observeOrders(currentUserId)
-        .map<List<GroceryOrder>, UiState<List<GroceryOrder>>> { UiState.Success(it) }
-        .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val rootError = firestoreError ?: error
-            Log.w(TAG, "Error observing orders", rootError)
-            emit(UiState.Error(rootError.message ?: ""))
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val ordersState: StateFlow<UiState<List<GroceryOrder>>> = ordersRetryTrigger
+        .flatMapLatest {
+            repository.observeOrders(currentUserId)
+                .map<List<GroceryOrder>, UiState<List<GroceryOrder>>> { UiState.Success(it) }
+                .onStart { emit(UiState.Loading) }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val rootError = firestoreError ?: error
+                    Log.w(TAG, "Error observing orders", rootError)
+                    emit(UiState.Error(rootError.message ?: ""))
+                }
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
             initialValue = UiState.Loading
         )
+
+    fun retryAddresses() {
+        addressesRetryTrigger.update { it + 1 }
+    }
+
+    fun retryOrders() {
+        ordersRetryTrigger.update { it + 1 }
+    }
 
     private val _selectedCityId = MutableStateFlow(RwandaGroceryCatalog.cities.first().id)
     val selectedCityId: StateFlow<String> = _selectedCityId.asStateFlow()
@@ -346,8 +370,9 @@ class IsokoViewModel(
     }
 
     fun deleteAddress(addressId: String) {
+        val currentList = (addressesState.value as? UiState.Success)?.data ?: emptyList()
         viewModelScope.launch {
-            val result = repository.deleteAddress(currentUserId, addressId)
+            val result = repository.deleteAddress(currentUserId, addressId, currentList)
             result.onSuccess {
                 _feedbackMessage.value = UiText.Resource(R.string.msg_address_removed)
             }.onFailure { err ->

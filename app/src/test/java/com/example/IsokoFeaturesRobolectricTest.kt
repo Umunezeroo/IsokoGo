@@ -23,9 +23,11 @@ import com.example.data.model.GroceryOrder
 import com.example.data.model.OrderStatus
 import com.example.data.model.PaymentMethod
 import com.example.data.model.StoreCategory
+import com.example.ui.screens.AddressesScreen
 import com.example.ui.screens.CartCheckoutScreen
 import com.example.ui.screens.ExploreMarketsScreen
 import com.example.ui.screens.OrderTrackingScreen
+import com.example.ui.screens.OrdersScreen
 import com.example.ui.screens.StoreDetailScreen
 import com.example.ui.theme.IsokoGoTheme
 import com.example.ui.viewmodel.CartUiState
@@ -53,11 +55,13 @@ class IsokoFeaturesRobolectricTest {
             assertTrue("Expected at least 2 stores in ${city.name}", cityStores.size >= 2)
             assertTrue("Expected verified stores in ${city.name}", cityStores.all { it.verifiedLocal })
             assertTrue("Expected rescue deals in ${city.name}", RwandaGroceryCatalog.getFoodRescueDealsForCity(city.id).isNotEmpty())
+            assertTrue("Expected farm direct items in ${city.name}", RwandaGroceryCatalog.getFarmDirectProductsForCity(city.id).isNotEmpty())
             assertTrue("Expected price comparisons in ${city.name}", RwandaGroceryCatalog.getPriceComparisonsForCity(city.id) { it.stockCount }.isNotEmpty())
         }
 
         val farmDirectStores = RwandaGroceryCatalog.stores.filter { it.category == StoreCategory.FARM_DIRECT }
         assertTrue("Expected multiple Farm Direct co-op stores", farmDirectStores.size >= 6)
+        assertEquals(4.9, RwandaGroceryCatalog.effectiveRating(4.85, 100, 1, 5L), 0.001)
     }
 
     @Test
@@ -400,5 +404,89 @@ class IsokoFeaturesRobolectricTest {
 
         assertEquals(4, submittedStars)
         assertEquals("Fresh avocados!", submittedComment)
+    }
+
+    @Test
+    fun `orders, addresses, and checkout error states render retry buttons and invoke callbacks`() {
+        var ordersRetried = false
+        var addressesRetried = false
+        var checkoutAddressesRetried = false
+        var trackingRetried = false
+
+        val store = RwandaGroceryCatalog.getStoreById("kgl_kimironko")!!
+        val product = RwandaGroceryCatalog.getProductsForStore(store.id).first { it.stockCount > 0 }
+        var step by mutableStateOf(0)
+
+        composeRule.setContent {
+            IsokoGoTheme {
+                when (step) {
+                    0 -> OrdersScreen(
+                        ordersState = UiState.Error("Offline"),
+                        onOpenOrder = {},
+                        onExploreMarkets = {},
+                        onRetry = { ordersRetried = true }
+                    )
+                    1 -> AddressesScreen(
+                        addressesState = UiState.Error("Offline"),
+                        defaultCityName = "Kigali",
+                        defaultSector = "Kimironko",
+                        isSubmitting = false,
+                        onSaveAddress = { _, _, _, _, _, _, _, _, _ -> },
+                        onSetPrimary = {},
+                        onDeleteAddress = {},
+                        onRetry = { addressesRetried = true }
+                    )
+                    2 -> OrderTrackingScreen(
+                        order = null,
+                        isOrdersLoaded = true,
+                        isSubmitting = false,
+                        onBack = {},
+                        onAdvanceStatus = {},
+                        onCancelOrder = {},
+                        onRateOrder = { _, _, _ -> },
+                        ordersErrorMessage = "Network error",
+                        onRetryOrders = { trackingRetried = true }
+                    )
+                    else -> CartCheckoutScreen(
+                        cartState = CartUiState(storeId = store.id, quantities = mapOf(product.id to 1)),
+                        addressesState = UiState.Error("Offline"),
+                        selectedCityName = "Kigali",
+                        selectedSector = "Kimironko",
+                        isSubmitting = false,
+                        availableStockLookup = { it.stockCount },
+                        onBack = {},
+                        onAddProduct = {},
+                        onDecrementProduct = {},
+                        onClearCart = {},
+                        onSelectPayment = {},
+                        onSelectDeliveryMode = {},
+                        onDeliveryNoteChange = {},
+                        onSaveAddress = { _, _, _, _, _, _, _, _, _ -> },
+                        onPlaceOrder = { _, _, _, _ -> },
+                        onRetryAddresses = { checkoutAddressesRetried = true }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("retry_orders_button").performClick()
+        assertTrue(ordersRetried)
+
+        step = 1
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("retry_addresses_button").performClick()
+        assertTrue(addressesRetried)
+
+        step = 2
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("retry_tracking_orders_button").performClick()
+        assertTrue(trackingRetried)
+
+        step = 3
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("checkout_list")
+            .performScrollToNode(hasTestTag("checkout_retry_addresses_button"))
+        composeRule.onNodeWithTag("checkout_retry_addresses_button").performClick()
+        assertTrue(checkoutAddressesRetried)
     }
 }

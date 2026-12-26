@@ -633,12 +633,12 @@ fun ExploreMarketsScreen(
                 items(filteredStores, key = { it.id }) { store ->
                     val extraReviews = extraReviewsByStore[store.id] ?: 0
                     val extraRatingSum = extraRatingSumByStore[store.id] ?: 0L
-                    val effectiveRating = if (extraReviews > 0) {
-                        val totalPoints = store.rating * store.reviewCount + extraRatingSum
-                        ((totalPoints / (store.reviewCount + extraReviews)) * 10.0).toInt() / 10.0
-                    } else {
-                        store.rating
-                    }
+                    val effectiveRating = RwandaGroceryCatalog.effectiveRating(
+                        baseRating = store.rating,
+                        baseReviewCount = store.reviewCount,
+                        extraReviews = extraReviews,
+                        extraRatingSum = extraRatingSum
+                    )
                     StoreCard(
                         store = store,
                         sameSector = store.sector.equals(selectedSector, ignoreCase = true),

@@ -433,4 +433,8 @@
     <string name="msg_err_cancel_order">Impossible d\'annuler la commande</string>
     <string name="msg_thanks_rating">Merci d\'avoir noté %1$s !</string>
     <string name="msg_err_submit_review">Impossible d\'envoyer votre avis</string>
+    <string name="btn_retry">Réessayer</string>
+    <string name="loading_addresses">Chargement des adresses…</string>
+    <string name="signing_out">Déconnexion…</string>
+    <string name="quick_pick_sector_label">Choix rapide du secteur :</string>
 </resources>

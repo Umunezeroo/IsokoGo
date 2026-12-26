@@ -670,12 +670,24 @@ object RwandaGroceryCatalog {
 
     fun getFarmDirectProductsForCity(cityId: String): List<Pair<LocalStore, GroceryProduct>> {
         val cityStores = stores.filter { it.cityId == cityId }.associateBy { it.id }
-        return products.mapNotNull { product ->
+        val directCoopItems = products.mapNotNull { product ->
             val store = cityStores[product.storeId] ?: return@mapNotNull null
             if (product.farmerSource != null && store.category == StoreCategory.FARM_DIRECT) {
                 store to product
             } else null
+        }
+        if (directCoopItems.isNotEmpty()) return directCoopItems.take(8)
+        return products.mapNotNull { product ->
+            val store = cityStores[product.storeId] ?: return@mapNotNull null
+            if (product.farmerSource != null) store to product else null
         }.take(8)
+    }
+
+    fun effectiveRating(baseRating: Double, baseReviewCount: Int, extraReviews: Int, extraRatingSum: Long): Double {
+        if (extraReviews <= 0) return baseRating
+        val totalReviews = (baseReviewCount + extraReviews).coerceAtLeast(1)
+        val totalPoints = baseRating * baseReviewCount + extraRatingSum
+        return kotlin.math.round((totalPoints / totalReviews) * 10.0) / 10.0
     }
 
     fun getPriceComparisonsForCity(

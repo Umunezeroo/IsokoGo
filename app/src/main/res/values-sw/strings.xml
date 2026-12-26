@@ -433,4 +433,8 @@
     <string name="msg_err_cancel_order">Imeshindwa kughairi agizo</string>
     <string name="msg_thanks_rating">Asante kwa kukadiria %1$s!</string>
     <string name="msg_err_submit_review">Imeshindwa kutuma maoni</string>
+    <string name="btn_retry">Jaribu tena</string>
+    <string name="loading_addresses">Inapakia anwani zilizohifadhiwa…</string>
+    <string name="signing_out">Inatoka kwenye akaunti…</string>
+    <string name="quick_pick_sector_label">Chagua sekta haraka:</string>
 </resources>

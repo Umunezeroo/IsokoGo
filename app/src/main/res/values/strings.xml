@@ -433,4 +433,8 @@
     <string name="msg_err_cancel_order">Could not cancel order</string>
     <string name="msg_thanks_rating">Thanks for rating %1$s!</string>
     <string name="msg_err_submit_review">Could not submit review</string>
+    <string name="btn_retry">Retry</string>
+    <string name="loading_addresses">Loading saved addresses…</string>
+    <string name="signing_out">Signing out…</string>
+    <string name="quick_pick_sector_label">Quick pick sector:</string>
 </resources>

@@ -88,26 +88,40 @@ fun CartCheckoutScreen(
         onSaved: () -> Unit
     ) -> Unit,
     onPlaceOrder: (addressText: String, deliveryCity: String, deliverySector: String, recipientPhone: String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRetryAddresses: () -> Unit = {}
 ) {
     val addresses = (addressesState as? UiState.Success)?.data ?: emptyList()
     var selectedAddressId by remember { mutableStateOf<String?>(null) }
+    var knownAddressIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectNextNewAddress by remember { mutableStateOf(false) }
     var showAddressSheet by remember { mutableStateOf(false) }
 
     val store = cartState.store
     LaunchedEffect(addresses, store?.cityName) {
-        val currentSelection = addresses.firstOrNull { it.id == selectedAddressId }
-        val storeCity = store?.cityName
-        if (currentSelection == null ||
-            (storeCity != null && !currentSelection.city.equals(storeCity, ignoreCase = true))
-        ) {
-            val cityMatchedPrimary = if (storeCity != null) {
-                addresses.firstOrNull { it.city.equals(storeCity, ignoreCase = true) && it.primaryAddress }
-                    ?: addresses.firstOrNull { it.city.equals(storeCity, ignoreCase = true) }
-            } else null
-            selectedAddressId = cityMatchedPrimary?.id
-                ?: addresses.firstOrNull { it.primaryAddress }?.id
-                ?: addresses.firstOrNull()?.id
+        val currentIds = addresses.map { it.id }.toSet()
+        val newlyAddedId = if (selectNextNewAddress) {
+            (currentIds - knownAddressIds).firstOrNull()
+        } else null
+        knownAddressIds = currentIds
+
+        if (newlyAddedId != null) {
+            selectNextNewAddress = false
+            selectedAddressId = newlyAddedId
+        } else {
+            val currentSelection = addresses.firstOrNull { it.id == selectedAddressId }
+            val storeCity = store?.cityName
+            if (currentSelection == null ||
+                (storeCity != null && !currentSelection.city.equals(storeCity, ignoreCase = true))
+            ) {
+                val cityMatchedPrimary = if (storeCity != null) {
+                    addresses.firstOrNull { it.city.equals(storeCity, ignoreCase = true) && it.primaryAddress }
+                        ?: addresses.firstOrNull { it.city.equals(storeCity, ignoreCase = true) }
+                } else null
+                selectedAddressId = cityMatchedPrimary?.id
+                    ?: addresses.firstOrNull { it.primaryAddress }?.id
+                    ?: addresses.firstOrNull()?.id
+            }
         }
     }
 
@@ -133,6 +147,7 @@ fun CartCheckoutScreen(
             onDismiss = { showAddressSheet = false },
             onSave = { existingId, label, city, sector, landmark, phone, note, primary ->
                 onSaveAddress(existingId, label, city, sector, landmark, phone, note, primary) {
+                    selectNextNewAddress = true
                     showAddressSheet = false
                 }
             }
@@ -515,41 +530,98 @@ fun CartCheckoutScreen(
                                 }
                             }
 
-                            if (addresses.isEmpty()) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                                    shape = MaterialTheme.shapes.medium,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { showAddressSheet = true }
-                                        .testTag("empty_checkout_address_card")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            when {
+                                addressesState is UiState.Loading -> {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        shape = MaterialTheme.shapes.medium,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("checkout_addresses_loading")
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.AddLocationAlt,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary
-                                        )
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = stringResource(R.string.add_address_card_title),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold
+                                        Row(
+                                            modifier = Modifier.padding(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(20.dp),
+                                                strokeWidth = 2.dp
                                             )
                                             Text(
-                                                text = stringResource(R.string.add_address_card_body),
-                                                style = MaterialTheme.typography.bodySmall,
+                                                text = stringResource(R.string.loading_addresses),
+                                                style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
                                 }
-                            } else {
+                                addressesState is UiState.Error -> {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.errorContainer,
+                                        shape = MaterialTheme.shapes.medium,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("checkout_addresses_error")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Text(
+                                                text = addressesState.message.ifBlank {
+                                                    stringResource(R.string.msg_err_load_addresses)
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            TextButton(
+                                                onClick = onRetryAddresses,
+                                                modifier = Modifier.testTag("checkout_retry_addresses_button")
+                                            ) {
+                                                Text(stringResource(R.string.btn_retry))
+                                            }
+                                        }
+                                    }
+                                }
+                                addresses.isEmpty() -> {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                                        shape = MaterialTheme.shapes.medium,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { showAddressSheet = true }
+                                            .testTag("empty_checkout_address_card")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.AddLocationAlt,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.secondary
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = stringResource(R.string.add_address_card_title),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    text = stringResource(R.string.add_address_card_body),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                else -> {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     addresses.forEach { addr ->
                                         val isSelected = addr.id == activeAddress?.id
@@ -610,6 +682,7 @@ fun CartCheckoutScreen(
                             }
                         }
                     }
+                }
 
                     // Payment Method
                     item {

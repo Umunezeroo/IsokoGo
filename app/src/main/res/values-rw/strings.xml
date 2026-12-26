@@ -433,4 +433,8 @@
     <string name="msg_err_cancel_order">Ntibishobotse guhagarika ikurikirana</string>
     <string name="msg_thanks_rating">Urakoze guha amanota %1$s!</string>
     <string name="msg_err_submit_review">Ntibishobotse kohereza amanota</string>
+    <string name="btn_retry">Ongera ugerageze</string>
+    <string name="loading_addresses">Turimo gufungura aderesi zibitse…</string>
+    <string name="signing_out">Urimo gusohoka…</string>
+    <string name="quick_pick_sector_label">Hitamo umurenge vuba:</string>
 </resources>

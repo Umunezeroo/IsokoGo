@@ -65,7 +65,8 @@ fun AddressesScreen(
     ) -> Unit,
     onSetPrimary: (DeliveryAddress) -> Unit,
     onDeleteAddress: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRetry: () -> Unit = {}
 ) {
     var editingAddress by remember { mutableStateOf<DeliveryAddress?>(null) }
     var showEditor by remember { mutableStateOf(false) }
@@ -149,16 +150,28 @@ fun AddressesScreen(
                     ) {
                         Surface(
                             color = MaterialTheme.colorScheme.errorContainer,
-                            shape = MaterialTheme.shapes.large
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = addressesState.message.ifBlank {
-                                    stringResource(R.string.msg_err_load_addresses)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(20.dp)
-                            )
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = addressesState.message.ifBlank {
+                                        stringResource(R.string.msg_err_load_addresses)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                Button(
+                                    onClick = onRetry,
+                                    modifier = Modifier.testTag("retry_addresses_button")
+                                ) {
+                                    Text(stringResource(R.string.btn_retry))
+                                }
+                            }
                         }
                     }
                 }

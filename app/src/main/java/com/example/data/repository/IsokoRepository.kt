@@ -136,17 +136,19 @@ class IsokoRepository(
             docPath = docRef.path
 
             val shouldBePrimary = primaryAddress || currentAddresses.isEmpty()
+            val batch = db.batch()
 
             if (shouldBePrimary) {
                 currentAddresses
                     .filter { it.primaryAddress && it.id != docRef.id && it.id.isNotBlank() }
                     .forEach { other ->
-                        colRef.document(other.id).update(
+                        batch.update(
+                            colRef.document(other.id),
                             mapOf(
                                 "primaryAddress" to false,
                                 "updatedAt" to FieldValue.serverTimestamp()
                             )
-                        ).await()
+                        )
                     }
             }
 
@@ -161,9 +163,10 @@ class IsokoRepository(
                     deliveryNote = cleanNote.takeIf { it.isNotEmpty() },
                     primaryAddress = shouldBePrimary
                 )
-                docRef.set(model.toCreateMap(uid)).await()
+                batch.set(docRef, model.toCreateMap(uid))
             } else {
-                docRef.update(
+                batch.update(
+                    docRef,
                     mapOf(
                         "label" to cleanLabel,
                         "city" to cleanCity,
@@ -174,8 +177,9 @@ class IsokoRepository(
                         "primaryAddress" to shouldBePrimary,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
-                ).await()
+                )
             }
+            batch.commit().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -198,25 +202,29 @@ class IsokoRepository(
             require(targetAddressId.isNotBlank()) { "Address ID must not be blank." }
 
             val colRef = db.collection("users").document(uid).collection("addresses")
+            val batch = db.batch()
             allAddresses
                 .filter { it.primaryAddress && it.id != targetAddressId && it.id.isNotBlank() }
                 .forEach { other ->
-                    colRef.document(other.id).update(
+                    batch.update(
+                        colRef.document(other.id),
                         mapOf(
                             "primaryAddress" to false,
                             "updatedAt" to FieldValue.serverTimestamp()
                         )
-                    ).await()
+                    )
                 }
 
             val targetRef = colRef.document(targetAddressId)
             docPath = targetRef.path
-            targetRef.update(
+            batch.update(
+                targetRef,
                 mapOf(
                     "primaryAddress" to true,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
-            ).await()
+            )
+            batch.commit().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -226,15 +234,36 @@ class IsokoRepository(
         }
     }
 
-    suspend fun deleteAddress(userId: String, addressId: String): Result<Unit> {
+    suspend fun deleteAddress(
+        userId: String,
+        addressId: String,
+        currentAddresses: List<DeliveryAddress> = emptyList()
+    ): Result<Unit> {
         var docPath = "users/$userId/addresses/$addressId"
         return try {
             val uid = requireUserId()
             check(uid == userId) { "Signed-in user mismatch." }
             require(addressId.isNotBlank()) { "Address ID must not be blank." }
-            val docRef = db.collection("users").document(uid).collection("addresses").document(addressId)
+            val colRef = db.collection("users").document(uid).collection("addresses")
+            val docRef = colRef.document(addressId)
             docPath = docRef.path
-            docRef.delete().await()
+
+            val target = currentAddresses.firstOrNull { it.id == addressId }
+            val remaining = currentAddresses.filter { it.id != addressId && it.id.isNotBlank() }
+            if (target?.primaryAddress == true && remaining.isNotEmpty() && remaining.none { it.primaryAddress }) {
+                val batch = db.batch()
+                batch.delete(docRef)
+                batch.update(
+                    colRef.document(remaining.first().id),
+                    mapOf(
+                        "primaryAddress" to true,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                batch.commit().await()
+            } else {
+                docRef.delete().await()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -262,9 +291,9 @@ class IsokoRepository(
             check(uid == userId) { "Signed-in user mismatch." }
             require(cartLines.isNotEmpty()) { "Your basket is empty." }
 
-            val cleanAddress = deliveryAddressText.trim()
+            val cleanAddress = deliveryAddressText.trim().take(200)
             val cleanPhone = recipientPhone.trim()
-            val cleanNote = deliveryNote.trim()
+            val cleanNote = deliveryNote.trim().take(160)
 
             require(cleanAddress.length in 5..200) { "Delivery address must be 5 to 200 characters." }
             require(cleanPhone.length in 8..20) { "Phone number must be 8 to 20 characters." }

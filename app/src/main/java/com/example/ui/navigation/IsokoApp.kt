@@ -189,14 +189,6 @@ fun IsokoApp(
         viewModel.consumeFeedbackMessage()
     }
 
-    if (switchStorePrompt != null) {
-        SwitchStoreConfirmationDialog(
-            prompt = switchStorePrompt!!,
-            onConfirm = { viewModel.confirmSwitchStoreCart() },
-            onDismiss = { viewModel.dismissSwitchStorePrompt() }
-        )
-    }
-
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavigationRail = maxWidth >= 600.dp
 
@@ -419,7 +411,8 @@ fun IsokoApp(
                                     }
                                 }
                             },
-                            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                            onRetryAddresses = viewModel::retryAddresses
                         )
                     }
 
@@ -437,7 +430,8 @@ fun IsokoApp(
                                     launchSingleTop = true
                                     restoreState = true
                                 }
-                            }
+                            },
+                            onRetry = viewModel::retryOrders
                         )
                     }
 
@@ -455,7 +449,9 @@ fun IsokoApp(
                             onAdvanceStatus = viewModel::advanceOrderStatus,
                             onCancelOrder = viewModel::cancelOrder,
                             onRateOrder = viewModel::rateOrder,
-                            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                            ordersErrorMessage = (ordersState as? UiState.Error)?.message,
+                            onRetryOrders = viewModel::retryOrders
                         )
                     }
 
@@ -467,7 +463,8 @@ fun IsokoApp(
                             isSubmitting = isSubmitting,
                             onSaveAddress = viewModel::saveAddress,
                             onSetPrimary = viewModel::setPrimaryAddress,
-                            onDeleteAddress = viewModel::deleteAddress
+                            onDeleteAddress = viewModel::deleteAddress,
+                            onRetry = viewModel::retryAddresses
                         )
                     }
 
@@ -482,5 +479,13 @@ fun IsokoApp(
                 }
             }
         }
+    }
+
+    if (switchStorePrompt != null) {
+        SwitchStoreConfirmationDialog(
+            prompt = switchStorePrompt!!,
+            onConfirm = { viewModel.confirmSwitchStoreCart() },
+            onDismiss = { viewModel.dismissSwitchStorePrompt() }
+        )
     }
 }
