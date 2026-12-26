@@ -41,6 +41,8 @@
     <string name="auth_err_config_missing">Configuration Google Sign-In manquante</string>
     <string name="auth_err_unexpected_credential">Type d\'identifiant Google Sign-In inattendu</string>
     <string name="auth_err_failed">Échec de la connexion</string>
+    <string name="auth_err_no_user">Google Sign-In a réussi mais Firebase n\'a pas renvoyé de session utilisateur. Veuillez réessayer.</string>
+    <string name="auth_err_play_services_config">Google Sign-In n\'a pas pu vérifier cette version de l\'application (%1$s). Vérifiez que le SHA-1 de l\'APK correspond à Firebase.</string>
 
     <!-- Categories, Delivery Modes, Payment Methods, Status -->
     <string name="cat_all">Toutes les boutiques</string>

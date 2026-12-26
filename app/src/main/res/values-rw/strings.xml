@@ -41,6 +41,8 @@
     <string name="auth_err_config_missing">Igenamiterere rya Google Sign-In ntirigaragara</string>
     <string name="auth_err_unexpected_credential">Ubwoko bw\'ibyangombwa byatanzwe na Google Sign-In ntibwitezwe</string>
     <string name="auth_err_failed">Kwinjira byanze</string>
+    <string name="auth_err_no_user">Google Sign-In yarangiye ariko Firebase ntiyatanze konti y\'ukoresha. Ongera ugerageze.</string>
+    <string name="auth_err_play_services_config">Google Sign-In ntiyashoboye kwemeza iyi porogaramu (%1$s). Reba ko SHA-1 ya APK ihura na Firebase.</string>
 
     <!-- Categories, Delivery Modes, Payment Methods, Status -->
     <string name="cat_all">Amaduka Yose</string>

@@ -57,19 +57,22 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.auth.attemptAutoSignIn
+import com.example.auth.findActivity
 import com.example.auth.onGoogleSignInClicked
 import com.example.data.catalog.RwandaGroceryCatalog
 import com.example.ui.components.LanguagePillButton
 import com.example.ui.components.LanguageSelectorBottomSheet
+import com.google.firebase.auth.FirebaseUser
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AuthScreen(
-    onAuthSuccess: () -> Unit
+    onAuthSuccess: (FirebaseUser) -> Unit
 ) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(activity, context) { CredentialManager.create(activity ?: context) }
 
     var isAttemptingAuto by remember { mutableStateOf(true) }
     var isSigningIn by remember { mutableStateOf(false) }
@@ -84,9 +87,9 @@ fun AuthScreen(
         attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,
-            onAuthSuccess = {
+            onAuthSuccess = { user ->
                 isAttemptingAuto = false
-                onAuthSuccess()
+                onAuthSuccess(user)
             },
             onUnauthenticated = {
                 isAttemptingAuto = false
@@ -271,7 +274,9 @@ fun AuthScreen(
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
                         shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("auth_error_banner")
                     ) {
                         Text(
                             text = errorMessage!!,
@@ -289,9 +294,9 @@ fun AuthScreen(
                         onGoogleSignInClicked(
                             context = context,
                             credentialManager = credentialManager,
-                            onAuthSuccess = {
+                            onAuthSuccess = { user ->
                                 isSigningIn = false
-                                onAuthSuccess()
+                                onAuthSuccess(user)
                             },
                             onAuthError = { msg ->
                                 isSigningIn = false

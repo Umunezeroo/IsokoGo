@@ -41,6 +41,8 @@
     <string name="auth_err_config_missing">Mipangilio ya Google Sign-In haikupatikana</string>
     <string name="auth_err_unexpected_credential">Aina ya utambulisho wa Google Sign-In haikutarajiwa</string>
     <string name="auth_err_failed">Kuingia kumeshindikana</string>
+    <string name="auth_err_no_user">Google Sign-In imekamilika lakini Firebase haikurudisha akaunti ya mtumiaji. Tafadhali jaribu tena.</string>
+    <string name="auth_err_play_services_config">Google Sign-In haikuweza kuthibitisha toleo hili la programu (%1$s). Hakikisha SHA-1 ya APK inalingana na Firebase.</string>
 
     <!-- Categories, Delivery Modes, Payment Methods, Status -->
     <string name="cat_all">Maduka Yote</string>

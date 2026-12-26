@@ -41,6 +41,8 @@
     <string name="auth_err_config_missing">Google Sign-In configuration missing</string>
     <string name="auth_err_unexpected_credential">Unexpected credential type returned by Google Sign-In</string>
     <string name="auth_err_failed">Sign in failed</string>
+    <string name="auth_err_no_user">Google Sign-In completed, but Firebase did not return a user session. Please try again.</string>
+    <string name="auth_err_play_services_config">Google Sign-In could not verify this app build (%1$s). Ensure the APK signing SHA-1 matches your Firebase project.</string>
 
     <!-- Categories, Delivery Modes, Payment Methods, Status -->
     <string name="cat_all">All Stores</string>
